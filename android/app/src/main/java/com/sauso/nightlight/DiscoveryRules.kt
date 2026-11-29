@@ -24,8 +24,17 @@ import java.util.Locale
  */
 object DiscoveryRules {
 
-    /** A health reply that passed [parseHealth]: the server's id, and its display name if it sent a usable one. */
-    data class Health(val id: String, val name: String?)
+    /**
+     * A health reply that passed [parseHealth]: the server's id, its display name if it sent a usable one, and its
+     * friendly address if it sent a valid one (the operator's own HTTPS domain, `CUSTOM_URL`, #1237 follow-up).
+     *
+     * `address` is DISPLAY ONLY. The card shows its host instead of an IP address (the owner: "not everyone knows what
+     * an IP address is"), but the app still connects to the `http://ip:port` it discovered and probed. Nothing may ever
+     * connect to, save or follow `address`: it comes from an unauthenticated reply, so a device on the LAN can make it
+     * say anything, and showing a name costs a rogue device nothing it did not already have (it controls what it
+     * announces). Defaults to null so an older server's reply, which has none, parses as before.
+     */
+    data class Health(val id: String, val name: String?, val address: String? = null)
 
     /** Shown when a server sends no usable name. The server's own default is the same word (serverIdentity.js). */
     const val DEFAULT_NAME = "Nightlight"
@@ -125,7 +134,26 @@ object DiscoveryRules {
             rawName is String -> cleanName(rawName)
             else -> return null
         }
-        return Health(id, name)
+        return Health(id, name, cleanAddress(obj.opt("address")))
+    }
+
+    /**
+     * The friendly address a server offered, or null to show the IP as before. Unlike `name`, a wrong type or a bad
+     * value does NOT refuse the whole reply: the address is an optional extra for display, and a server must still be
+     * found (and show its IP) when it sends something we do not accept.
+     *
+     * Accepted only if it is a string that [EndpointRules.isCustomUrl] accepts: an `https://` origin whose host is a
+     * DNS name with at least two labels (not an IP, not `.local`, not `.ts.net`), an optional port other than 443,
+     * no path, query, fragment, user info, whitespace or control characters, at most 255 characters, lower case (the
+     * form the server sends: it prints the URL origin, which is lower-cased). Reusing that one validator, rather than
+     * a second URL parser here, keeps the two in step with the server's `parseCustomUrl` (backend/src/lib/customUrl.js)
+     * and with what the app already trusts as a custom address. https only because the point is to show a real domain;
+     * a Tailscale name is refused for the reason the server never sends one (a dead link for a phone not on the
+     * tailnet, and not for a public reply).
+     */
+    private fun cleanAddress(raw: Any?): String? {
+        val value = raw as? String ?: return null
+        return value.takeIf { EndpointRules.isCustomUrl(it) }
     }
 
     /** Issue #22: a typed address has no announced id to compare yet, but must still answer as Nightlight. */

@@ -61,6 +61,19 @@ class DiscoveryStateTest {
     }
 
     @Test
+    fun `a friendly address is carried to the card, and url stays the address that was probed`() {
+        // The page shows `address` and connects to `url`: the two must never swap, so a Found with an address still
+        // has the probed http://ip:port as its url.
+        val s = DiscoveryState<String>()
+        val gen = s.start()
+        s.announce(gen, "svc", realId)
+        val task = s.nextProbe()!!
+        val found = s.onProbeDone(task, DiscoveryRules.Health(realId, "Home", "https://home.example.com"))!!
+        assertEquals("https://home.example.com", found.address)
+        assertEquals("http://192.168.1.50:4000", found.url)
+    }
+
+    @Test
     fun `a server with no name is listed as Nightlight`() {
         val s = DiscoveryState<String>()
         val gen = s.start()

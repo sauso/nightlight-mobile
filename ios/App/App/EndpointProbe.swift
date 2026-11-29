@@ -83,7 +83,17 @@ enum EndpointProbe {
                 return nil
             }
         }
-        return ServerHealth(id: id, name: name)
+        // `address` is an optional display extra, so unlike `name` a wrong type or a bad value never refuses the reply: the server
+        // is still found and the card keeps its IP. Accepted only if `EndpointRules.isCustomUrl` accepts it (an https origin on a
+        // DNS name with two or more labels, not an IP, `.local` or `.ts.net`; no path, query, fragment, user info, whitespace or
+        // control characters; at most 255 characters; lower case, as the server prints it). Reusing that one validator keeps this
+        // equal to Android's and to the server's `parseCustomUrl`. https only, and no Tailscale name, for the reasons the server
+        // gives where it builds the reply (backend/src/lib/serverIdentity.js).
+        var address: String? = nil
+        if let rawAddress = obj["address"] as? String, EndpointRules.isCustomUrl(rawAddress) {
+            address = rawAddress
+        }
+        return ServerHealth(id: id, name: name, address: address)
     }
 
     private static func isJSONBoolean(_ value: NSNumber) -> Bool {

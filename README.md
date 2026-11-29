@@ -10,7 +10,12 @@ On Android and iOS the first-run screen can also find your server on your home W
 you usually don't need to type the address. Nothing is saved until you tap Connect. It finds servers on private
 IPv4 addresses only (10.x, 172.16–31.x, 192.168.x), and a found server opens at its `http://` address, which is
 separate from any https address you use, so you sign in again there. Servers older than the matching Nightlight
-release are not found; you can type the address instead. On iOS, a typed home-network address also needs Local Network
+release are not found; you can type the address instead. If the server has its own https address set (`CUSTOM_URL` on
+the server, default unset), its card shows that name, such as `home.example.com`, instead of the IP address: the server
+offers it in its `/api/health` reply (`address`), and the app shows it only if it is a plain `https://` domain (no IP
+address, `.local` or Tailscale name, path or login details). The name is for display only: **Connect** still opens the
+home-network `http://` address the app found, and the card's note says so. With no such address the card shows the IP
+address as before. On iOS, a typed home-network address also needs Local Network
 access; a Tailscale address outside the local network is unaffected. On Android and iOS the saved-servers list shows each
 server's **name** (what the server
 reports at `/api/health`, bounded by `DiscoveryRules.cleanName`, shown as text only) with its address in smaller text below; the

@@ -86,6 +86,9 @@ final class DiscoveryState<R> {
         let name: String
         let url: String
         let fingerprint: String
+        /// The server's friendly https address, already validated by `EndpointProbe.parseHealth`, or nil. The page shows it in
+        /// place of the IP and NEVER connects to it: `url` stays the address that was probed. (`var` only for the default.)
+        var address: String? = nil
     }
 
     private struct Deferred {
@@ -342,7 +345,7 @@ final class DiscoveryState<R> {
               listed.count < maxVerified, listedIdByName[task.name] == nil else { return nil }
         let found = Found(id: health.id, name: health.name ?? DiscoveryRules.DEFAULT_NAME,
                           url: DiscoveryRules.serverUrl(task.host, task.port),
-                          fingerprint: DiscoveryRules.fingerprint(health.id))
+                          fingerprint: DiscoveryRules.fingerprint(health.id), address: health.address)
         listed[health.id] = found
         listedIdByName[task.name] = health.id
         // First address that verifies wins; the same service's other queued requests are no longer useful.

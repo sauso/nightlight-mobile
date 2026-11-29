@@ -27,7 +27,8 @@ import Network
 ///   Capacitor.Plugins.ServerConfig.getSession()   -> { token }, or { token: null } for EVERY refusal
 ///   Capacitor.Plugins.ServerConfig.clearSession({ token? })  -> { cleared }
 ///   Capacitor.Plugins.ServerConfig.startDiscovery() / stopDiscovery() -> look on the local Wi-Fi
-///   events serverFound { id, name, url, fingerprint }, serverLost { id }, discoveryFailed { message },
+///   events serverFound { id, name, url, fingerprint, address? } (address: its own https name, display only, never connected
+///          to), serverLost { id }, discoveryFailed { message },
 ///          discoveryStatus { text } (counts and numeric errors only)
 ///
 /// The shapes are exactly Android's: the web app turns its Tailscale features on by whether `addEndpoint` and
@@ -328,8 +329,11 @@ public class ServerConfigPlugin: CAPPlugin, CAPBridgedPlugin {
         guard callerIsCommittedBundledPage() else { stopSearch(); return }
         switch event {
         case .found(let card):
-            notifyListeners("serverFound", data: ["id": card.id, "name": card.name,
-                                                   "url": card.url, "fingerprint": card.fingerprint])
+            var data: [String: Any] = ["id": card.id, "name": card.name,
+                                       "url": card.url, "fingerprint": card.fingerprint]
+            // Only when the server offered a valid one: an absent key, not null, so an older page sees no change. Display only.
+            if let address = card.address { data["address"] = address }
+            notifyListeners("serverFound", data: data)
         case .lost(let id):
             notifyListeners("serverLost", data: ["id": id])
         case .failed(let message):

@@ -42,6 +42,90 @@ func runEndpointProbeTests() {
         checkEqual(parse(body), ServerHealth(id: id, name: "Home"))
     }
 
+    // ---- parseHealth: the optional friendly `address`, display only (DiscoveryRulesTest.kt's address cases) ----
+
+    // `address` is raw JSON text, so a non-string type can be sent; nil leaves the field out.
+    func addressOf(_ raw: String) -> String? {
+        let body = "{\"ok\":true,\"app\":\"nightlight\",\"id\":\"" + id + "\",\"name\":\"Nursery\",\"address\":" + raw + "}"
+        return parse(body)?.address
+    }
+
+    test("a valid https address is read, with or without a port") {
+        checkEqual(addressOf("\"https://home.example.com\""), "https://home.example.com")
+        checkEqual(addressOf("\"https://nl.example.co.uk:8443\""), "https://nl.example.co.uk:8443")
+        let body = "{\"ok\":true,\"app\":\"nightlight\",\"id\":\"" + id + "\",\"name\":\"Nursery\",\"address\":\"https://home.example.com\"}"
+        checkEqual(parse(body), ServerHealth(id: id, name: "Nursery", address: "https://home.example.com"))
+    }
+
+    test("no address, or a JSON null, leaves it nil and the reply still parses (an older server)") {
+        checkEqual(parse(healthJson())?.address, nil, "absent")
+        checkEqual(parse(healthJson())?.id, id, "absent: still parses")
+        checkEqual(addressOf("null"), nil, "null")
+        check(parse("{\"ok\":true,\"app\":\"nightlight\",\"id\":\"" + id + "\",\"address\":null}") != nil, "null: still parses")
+    }
+
+    test("an address of the wrong type is ignored without refusing the server") {
+        // Unlike a name of the wrong type: a display extra must never hide a server that is otherwise fine.
+        for raw in ["42", "true", "[\"https://home.example.com\"]", "{\"a\":\"https://home.example.com\"}"] {
+            checkEqual(addressOf(raw), nil, "address = " + raw)
+            let body = "{\"ok\":true,\"app\":\"nightlight\",\"id\":\"" + id + "\",\"address\":" + raw + "}"
+            check(parse(body) != nil, "still parses with address = " + raw)
+        }
+    }
+
+    test("an address that is not a plain https DNS origin is dropped, and the card keeps the IP") {
+        let bad = [
+            "http://home.example.com",           // not https
+            "https://192.168.1.50",              // an IP address is what the card is replacing
+            "https://[::1]",                     // an IPv6 literal
+            "https://nightlight.local",          // mDNS name, not a public domain
+            "https://box.tail1234.ts.net",       // Tailscale: a dead link off the tailnet, never offered
+            "https://ts.net",
+            "https://localhost",                 // one label
+            "https://user@home.example.com",     // user info
+            "https://user:pw@home.example.com",
+            "https://home.example.com/",         // the server sends the bare origin
+            "https://home.example.com/path",
+            "https://home.example.com?x=1",
+            "https://home.example.com#frag",
+            "https://home.example.com:443",      // the server strips :443
+            "https://home.example.com:0",
+            "https://home.example.com:99999",
+            "https://home.example.com:80a",
+            "https://home example.com",          // whitespace
+            " https://home.example.com",
+            "https://home.example.com ",
+            "https://HOME.example.com",          // lower case only: the server prints a lower-cased origin
+            "https://home.example.123",          // a numeric last label parses as an IP in a URL parser
+            "https://-home.example.com",         // bad label
+            "https://home.example.com.",         // trailing dot
+            "https://m\u{00FC}nchen.example.com", // non-ASCII: the server asks for the xn-- form
+            "",
+        ]
+        for raw in bad {
+            checkEqual(addressOf("\"" + raw + "\""), nil, "address = " + raw)
+        }
+    }
+
+    test("an address with control or invisible characters is dropped") {
+        // NUL, bell, newline, right-to-left override (would make the host read backwards), zero-width space, line
+        // separator: each inside an otherwise valid address, written as a JSON escape.
+        for c in ["\\u0000", "\\u0007", "\\u000a", "\\u202e", "\\u200b", "\\u2028"] {
+            checkEqual(addressOf("\"https://home" + c + ".example.com\""), nil, "inside, " + c)
+            checkEqual(addressOf("\"https://home.example.com" + c + "\""), nil, "trailing, " + c)
+        }
+    }
+
+    test("an address over 255 characters is dropped; one that is long but valid is kept") {
+        let label = String(repeating: "a", count: 63)
+        let tooLong = "https://" + label + "." + label + "." + label + "." + label + ".example.com"
+        check(tooLong.count > 255, "fixture is over the limit")
+        checkEqual(addressOf("\"" + tooLong + "\""), nil, "too long")
+        let ok = "https://" + label + "." + label + "." + label + ".com"
+        check(ok.count <= 255, "fixture is within the limit")
+        checkEqual(addressOf("\"" + ok + "\""), ok, "long but valid")
+    }
+
     test("ok must be the boolean true") {
         // "1" matters most on iOS: JSONSerialization gives true and 1 as the same NSNumber class, and Swift reads 1 as true.
         for ok in ["false", "\"true\"", "1", "0", "null", "{}"] {
