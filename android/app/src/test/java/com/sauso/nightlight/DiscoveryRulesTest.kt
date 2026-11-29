@@ -20,10 +20,14 @@ class DiscoveryRulesTest {
         app: String = "\"nightlight\"",
         idValue: String = "\"$id\"",
         name: String? = "\"Nursery\"",
+        address: String? = null,
     ): String {
         val nameField = if (name == null) "" else ",\"name\":$name"
-        return "{\"ok\":$ok,\"app\":$app,\"id\":$idValue$nameField}"
+        val addressField = if (address == null) "" else ",\"address\":$address"
+        return "{\"ok\":$ok,\"app\":$app,\"id\":$idValue$nameField$addressField}"
     }
+
+    private fun addressOf(raw: String): String? = DiscoveryRules.parseHealth(healthJson(address = raw))!!.address
 
     // ---- isPrivateIpv4: the RFC 1918 allowlist, edges both sides of every range ----
 
@@ -182,6 +186,87 @@ class DiscoveryRulesTest {
         for (name in listOf("42", "true", "[\"Home\"]", "{\"n\":\"Home\"}")) {
             assertNull(name, DiscoveryRules.parseHealth(healthJson(name = name)))
         }
+    }
+
+    // ---- parseHealth: the optional friendly `address` (display only) ----
+
+    @Test
+    fun `a valid https address is read, with or without a port`() {
+        assertEquals("https://home.example.com", addressOf("\"https://home.example.com\""))
+        assertEquals("https://nl.example.co.uk:8443", addressOf("\"https://nl.example.co.uk:8443\""))
+        assertEquals(
+            DiscoveryRules.Health(id, "Nursery", "https://home.example.com"),
+            DiscoveryRules.parseHealth(healthJson(address = "\"https://home.example.com\"")),
+        )
+    }
+
+    @Test
+    fun `no address, or a JSON null, leaves it null and the reply still parses (an older server)`() {
+        assertNull(DiscoveryRules.parseHealth(healthJson())!!.address)
+        assertNull(addressOf("null"))
+    }
+
+    @Test
+    fun `an address of the wrong type is ignored without refusing the server`() {
+        // Unlike a name of the wrong type: a display extra must never hide a server that is otherwise fine.
+        for (raw in listOf("42", "true", "[\"https://home.example.com\"]", "{\"a\":\"https://home.example.com\"}")) {
+            assertNull(raw, addressOf(raw))
+        }
+    }
+
+    @Test
+    fun `an address that is not a plain https DNS origin is dropped, and the card keeps the IP`() {
+        for (raw in listOf(
+            "http://home.example.com",           // not https: the point is a real, encrypted domain
+            "https://192.168.1.50",              // an IP address is what we are replacing
+            "https://[::1]",                     // an IPv6 literal
+            "https://nightlight.local",          // mDNS name, not a public domain
+            "https://box.tail1234.ts.net",       // Tailscale: dead link off the tailnet, never offered
+            "https://ts.net",
+            "https://localhost",                 // one label
+            "https://user@home.example.com",     // user info
+            "https://user:pw@home.example.com",
+            "https://home.example.com/",         // the server sends the bare origin, no trailing slash
+            "https://home.example.com/path",
+            "https://home.example.com?x=1",
+            "https://home.example.com#frag",
+            "https://home.example.com:443",      // the server strips :443
+            "https://home.example.com:0",
+            "https://home.example.com:99999",
+            "https://home.example.com:80a",
+            "https://home example.com",          // whitespace
+            " https://home.example.com",
+            "https://home.example.com ",
+            "https://HOME.example.com",          // lower case only: the server prints a lower-cased origin
+            "https://home.example.123",          // a numeric last label parses as an IP in a URL parser
+            "https://-home.example.com",         // bad label
+            "https://home.example.com.",         // trailing dot
+            "https://münchen.example.com",       // non-ASCII: the server asks for the xn-- form
+            "",
+        )) {
+            assertNull(raw, addressOf("\"$raw\""))
+        }
+    }
+
+    @Test
+    fun `an address with control or invisible characters is dropped`() {
+        // \u0000 NUL, \u0007 bell, \u000a newline, ‮ right-to-left override (would make the host read
+        // backwards), ​ zero-width space,   line separator: each inside an otherwise valid address.
+        for (c in listOf("\\u0000", "\\u0007", "\\u000a", "\\u202e", "\\u200b", "\\u2028")) {
+            assertNull(c, addressOf("\"https://home$c.example.com\""))
+            assertNull(c, addressOf("\"https://home.example.com$c\""))
+        }
+    }
+
+    @Test
+    fun `an address over 255 characters is dropped, and one at the limit that is otherwise valid is not rejected for length`() {
+        val label = "a".repeat(63)
+        val tooLong = "https://$label.$label.$label.$label.example.com" // 8 + 4*64 + 11 = 275
+        assertTrue(tooLong.length > 255)
+        assertNull(addressOf("\"$tooLong\""))
+        val ok = "https://$label.$label.$label.com" // 8 + 3*64 + 3 = 203
+        assertTrue(ok.length <= 255)
+        assertEquals(ok, addressOf("\"$ok\""))
     }
 
     @Test

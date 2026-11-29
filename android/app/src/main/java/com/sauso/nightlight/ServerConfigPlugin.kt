@@ -42,7 +42,8 @@ import java.util.concurrent.TimeUnit
  *
  *   Capacitor.Plugins.ServerConfig.startDiscovery() -> { started, onWifi }; looks for servers on the LAN
  *   Capacitor.Plugins.ServerConfig.stopDiscovery()
- *   event serverFound { id, name, url, fingerprint } -> a server that answered its health check
+ *   event serverFound { id, name, url, fingerprint, address? } -> a server that answered its health check; `address`
+ *                                                      (optional) is its own https name, for DISPLAY only, never connected to
  *   event serverLost  { id }                         -> its announcement went away
  *   event discoveryFailed { }                        -> looking could not start on this phone
  *
@@ -317,6 +318,8 @@ class ServerConfigPlugin : Plugin() {
             data.put("name", found.name)
             data.put("url", found.url)
             data.put("fingerprint", found.fingerprint)
+            // Only when the server offered a valid one: an absent key, not null, so an older page sees no change.
+            found.address?.let { data.put("address", it) }
             deliver(generation, "serverFound", data)
         }
 

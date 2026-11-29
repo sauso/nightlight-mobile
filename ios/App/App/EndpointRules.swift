@@ -15,11 +15,18 @@ import Foundation
 // address and is never rewritten by this. The secure address is kept beside it in UserDefaults under key(primary), so the
 // saved address and the saved list read exactly as before (and an older app version that finds these entries ignores them).
 
-/// A `/api/health` reply that passed `EndpointProbe.parseHealth`: the server's id, and its display name if it sent a usable
-/// one. The twin of Android's `DiscoveryRules.Health`.
+/// A `/api/health` reply that passed `EndpointProbe.parseHealth`: the server's id, its display name if it sent a usable
+/// one, and its friendly address if it sent a valid one. The twin of Android's `DiscoveryRules.Health`.
+///
+/// `address` (the operator's own https domain, `CUSTOM_URL`) is DISPLAY ONLY: the search card shows its host instead of an IP
+/// address (the owner: "not everyone knows what an IP address is"), but the app still connects to the `http://ip:port` it
+/// discovered and probed. Nothing may connect to, save or follow it: it comes from an unauthenticated reply, so a device on the
+/// LAN can make it say anything. It is a `var` with a default only so the memberwise initialiser has a default (every older call
+/// site, which has no address, still compiles); nothing assigns it after creation.
 struct ServerHealth: Equatable {
     let id: String
     let name: String?
+    var address: String? = nil
 }
 
 enum EndpointRules {

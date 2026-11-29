@@ -46,6 +46,17 @@ func runDiscoveryStateTests() {
         check(s.isListed(discoveryRealId), "listed")
     }
 
+    test("a friendly address is carried to the card, and url stays the address that was probed") {
+        // The page shows `address` and connects to `url`: the two must never swap.
+        let s = DiscoveryState<String>()
+        let gen = s.start()
+        discoveryAnnounce(s, gen, "svc", discoveryRealId)
+        let task = s.nextProbe()!
+        let found = s.onProbeDone(task, ServerHealth(id: discoveryRealId, name: "Sample", address: "https://home.example.com"))
+        checkEqual(found?.address, "https://home.example.com")
+        checkEqual(found?.url, "http://192.168.1.50:4000")
+    }
+
     test("a server with no name is listed as Nightlight") {
         let s = DiscoveryState<String>()
         let gen = s.start()

@@ -398,6 +398,16 @@
   // if they use one).
   const NOTE_HTTP = 'Connects over your home network without encryption, at a different address from any https ' +
     'one you use, so you will be asked to sign in again.';
+  // The friendly address a server may offer (its own https domain, #1237 follow-up). Native has already validated it, so
+  // this is a second, simpler check on the way in (belt and braces, as above): an https origin on a dotted lower-case
+  // name, optional port, 255 characters at most. It is DISPLAY ONLY: the card shows its host in place of the IP address
+  // ("not everyone knows what an IP address is"), and Connect still goes to e.url, the address native probed. Nothing here
+  // may ever connect to, save or link to it: it comes from an unauthenticated reply on the local network.
+  const FOUND_ADDRESS_SHAPE = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/;
+  // The note changes with it, because "without encryption" next to a name that looks like an https address would read as a
+  // contradiction: say plainly that the connection does not go through that name.
+  const NOTE_HTTP_NAMED = 'Connects over your home network without encryption, not through that web address, so you ' +
+    'will be asked to sign in again.';
 
   let savedUrls = new Set();
   const found = new Map(); // id -> { card, button, savedTag, url }
@@ -447,7 +457,11 @@
     if (found.has(e.id)) return;
     const name = typeof e.name === 'string' && e.name ? e.name : 'Nightlight';
     const fingerprint = typeof e.fingerprint === 'string' ? e.fingerprint : '';
-    const address = e.url.slice('http://'.length);
+    // What the card shows under the name: the friendly host when the server offers one (a :443 never arrives, the server
+    // strips it), otherwise the IP and port as before. `e.url` is still what Connect uses.
+    const friendly = typeof e.address === 'string' && e.address.length <= 255 && FOUND_ADDRESS_SHAPE.test(e.address)
+      ? e.address.slice('https://'.length) : '';
+    const address = friendly || e.url.slice('http://'.length);
 
     const card = document.createElement('div');
     card.className = 'found-card';
@@ -465,7 +479,7 @@
     meta.append(savedTag);
     const note = document.createElement('p');
     note.className = 'found-note';
-    note.textContent = NOTE_HTTP;
+    note.textContent = friendly ? NOTE_HTTP_NAMED : NOTE_HTTP;
     const connectButton = document.createElement('button');
     connectButton.type = 'button';
     connectButton.textContent = 'Connect';
