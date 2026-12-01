@@ -10,6 +10,12 @@ only as git history — 0.1.0 is the first tracked release, not the first releas
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-01
+
+### Added
+- **Look for my Nightlight shows your server's own web address instead of an IP address, when it has one (#1237).** If the server has `CUSTOM_URL` set, its card now says `home.example.com` instead of `192.168.1.50:4000`, because not everyone knows what an IP address is; with none set (the default) nothing changes. It is only shown: **Connect** still goes to the home-network address the app found, and the card's note now says it does not go through that name. The app shows the name only if it is a plain `https://` domain, and drops an IP address, `.local` or Tailscale name, path or login details, and anything over 255 characters. Android and iOS. Needs server 0.52.0 or later, which sends `address` in `/api/health`; older servers show the IP as before.
+- **Android TV: the app now installs and opens on an Android TV, Google TV or Fire TV** (the same APK as the phone, no separate download). It appears in the TV launcher with a banner, the setup and "can't reach your server" screens work with a remote (the first server found, or the search button, is selected for you; a thick white ring shows what is selected), and the app tells the Nightlight web page that it is a TV through a new `ServerConfig.isTelevision()` call. The TV viewing screen and signing in with a code or QR from your phone come from server 0.52.0 or later; with an older server a TV shows the normal web app. The app no longer asks a TV for the notification permission or for the battery exemption (a TV has no notification shade or battery). Tried on one real Android TV (pairing by QR and watching, 2026-11-30); the on-screen keyboard, the banner crop, other TVs, Google TV and Fire TV are untested.
+
 ## [0.11.2] - 2026-11-27
 
 ### Changed

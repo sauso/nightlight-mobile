@@ -97,8 +97,12 @@ class DiscoveryState<R>(
         val port: Int,
     )
 
-    /** A verified server, as the page is told about it (the `serverFound` event). */
-    data class Found(val id: String, val name: String, val url: String, val fingerprint: String)
+    /**
+     * A verified server, as the page is told about it (the `serverFound` event). `address` is the server's friendly
+     * https address, already validated by [DiscoveryRules.parseHealth], or null; the page shows it in place of the IP
+     * and NEVER connects to it (`url` stays the address that was probed).
+     */
+    data class Found(val id: String, val name: String, val url: String, val fingerprint: String, val address: String? = null)
 
     // An answer that came inside the re-probe window, waiting for it to end.
     private data class Deferred(
@@ -314,6 +318,7 @@ class DiscoveryState<R>(
             name = health.name ?: DiscoveryRules.DEFAULT_NAME,
             url = DiscoveryRules.serverUrl(task.host, task.port),
             fingerprint = DiscoveryRules.fingerprint(health.id),
+            address = health.address,
         )
         listed[health.id] = found
         listedIdByName[task.name] = health.id
