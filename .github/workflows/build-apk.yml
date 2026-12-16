@@ -17,24 +17,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           # Capacitor 8's CLI requires Node >= 22.
           node-version: 22
           cache: npm
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           # Capacitor 8's capacitor-android module compiles with source release 21.
           java-version: '21'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           # The action's default is 'tools platform-tools'. The obsolete `tools` package is no longer in the SDK
           # repository, so `sdkmanager tools` fails ("Failed to find package 'tools'") and the build stops before
@@ -95,7 +95,7 @@ jobs:
       # Always available (both tag and manual runs) - lets a manual run be download-tested
       # from the Actions run page without publishing anything.
       - name: Upload APK as a build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nightlight-apk
           path: ${{ steps.apk.outputs.path }}
@@ -117,7 +117,7 @@ jobs:
       # Only real tags publish a Release - a manual run stops at the artifact above.
       - name: Publish GitHub Release with the APK attached
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: ${{ steps.apk.outputs.version }}
           body_path: release-notes.md

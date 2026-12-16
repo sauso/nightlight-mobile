@@ -19,25 +19,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Same setup as build-apk.yml, which builds this project; see that file for why each step is as it is.
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           # Capacitor 8's CLI requires Node >= 22.
           node-version: 22
           cache: npm
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           # Capacitor 8's capacitor-android module compiles with source release 21.
           java-version: '21'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           # Not the action's default 'tools platform-tools': the obsolete `tools` package is gone from the SDK
           # repository and `sdkmanager tools` fails (build-apk.yml, seen 2026-10-24).
@@ -58,7 +58,7 @@ jobs:
       # The HTML report says which test failed and why; kept for a week so a failed run can be read.
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unit-test-reports
           path: android/app/build/reports/tests/
