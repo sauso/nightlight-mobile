@@ -10,6 +10,11 @@ only as git history — 0.1.0 is the first tracked release, not the first releas
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-16
+
+### Changed
+- **Library and build updates; nothing the app does has changed.** Firebase Cloud Messaging (push notifications) 25.0.1 to 26.0.2, the Kotlin compiler 2.0.21 to 2.5.0, the Google services plugin 4.4.4 to 4.6.0, the Capacitor filesystem plugin 8.1.5 to 8.1.6, a unit-test library, and the GitHub Actions the builds run on. The Gradle wrapper stays on 8.14.3: 9.9.3 does not work with the current Android Gradle Plugin (Gradle 9.6 removed an internal API the plugin uses), so that update waits for a plugin upgrade. There is no device test harness, so the parts these updates touch (push notifications above all) are checked by installing the build.
+
 ## [0.12.0] - 2026-12-01
 
 ### Added
