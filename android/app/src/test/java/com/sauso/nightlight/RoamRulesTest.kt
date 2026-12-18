@@ -343,7 +343,7 @@ class RoamRulesTest {
 
     @Test
     fun `a roam counts until exactly five minutes have passed`() {
-        // Literal times, so the five minutes the README states are what is pinned.
+        // Literal times, so the five minutes docs/finding-your-server.md states are what is pinned.
         val log = logWithThreeRoams()
         assertFalse(log.mayRoam(299_999L))
         assertTrue(log.mayRoam(300_000L))

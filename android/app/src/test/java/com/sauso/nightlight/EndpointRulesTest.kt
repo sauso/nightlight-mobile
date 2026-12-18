@@ -186,7 +186,7 @@ class EndpointRulesTest {
 
     @Test
     fun `the grace is a second, or a quarter second when the phone has no VPN`() {
-        // Literal values, so the numbers the README states are what is pinned.
+        // Literal values, so the numbers docs/finding-your-server.md states are what is pinned.
         assertEquals(1_000L, EndpointRules.TAILSCALE_GRACE_MS)
         assertEquals(250L, EndpointRules.TAILSCALE_GRACE_NO_VPN_MS)
     }
