@@ -270,7 +270,7 @@ func runRoamRulesTests() {
     }
 
     test("roam: a roam counts until exactly five minutes have passed") {
-        // Literal times, so the five minutes the README states are what is pinned.
+        // Literal times, so the five minutes docs/finding-your-server.md states are what is pinned.
         let roams = logWithThreeRoams()
         check(!roams.mayRoam(nowMs: 299_999), "the roam at 0 stopped counting before five minutes")
         check(roams.mayRoam(nowMs: 300_000), "the roam at 0 still counted at exactly five minutes")

@@ -38,7 +38,7 @@ class PromptGateTest {
 
     @Test
     fun `the numbers are a week, ten minutes and two minutes`() {
-        // Literal values, so the numbers the README states are what is pinned.
+        // Literal values, so the numbers docs/finding-your-server.md states are what is pinned.
         assertEquals(604_800_000L, PromptGate.DECLINE_LIFETIME_MS)
         assertEquals(600_000L, PromptGate.COOLDOWN_MS)
         assertEquals(120_000L, PromptGate.ANSWER_TIMEOUT_MS)
