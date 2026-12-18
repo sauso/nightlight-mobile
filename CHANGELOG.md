@@ -10,6 +10,11 @@ only as git history — 0.1.0 is the first tracked release, not the first releas
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-18
+
+### Changed
+- **Library updates; nothing the app does has changed.** The Capacitor framework that connects the web page to the phone, 8.6.3 to 8.7.1 on Android and iOS; Firebase Cloud Messaging (push notifications) 26.0.2 to 26.0.3; and a unit-test library. The Gradle wrapper stays on 8.14.3: 9.9.4 still does not work with the current Android Gradle Plugin, so that update waits for a plugin upgrade. There is no device test harness, so the parts these updates touch (push notifications above all) are checked by installing the build.
+
 ## [0.12.1] - 2026-12-16
 
 ### Changed
