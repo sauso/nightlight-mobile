@@ -534,7 +534,16 @@ enum PromptGate {
         return NativeWords.fill(key, words, savedAddress, host)
     }
 
-    /// The two buttons of the "Use this secure address?" alert, by what they ARE, not by what they say.
+    /// This alert's title and its accept and decline words, by name (see AlertWords for why). AddressPrompt shows the result
+    /// whole; NativeWordsTests checks, for every shipped language, that `accept` is that language's pinned "use it" and
+    /// `decline` its "don't use it".
+    static func alertWords(words: NativeWords.Provider = NativeWords.localized) -> AlertWords {
+        return AlertWords(title: words(NativeWords.secureTitle), accept: words(NativeWords.secureUseIt),
+                          decline: words(NativeWords.secureDontUseIt))
+    }
+
+    /// The two buttons of the "Use this secure address?" alert (and of the moved-server alert, which AddressPrompt also
+    /// shows), by what they ARE, not by what they say.
     enum Button {
         case decline
         case accept

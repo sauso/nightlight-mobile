@@ -86,6 +86,16 @@ object MovedServerRules {
         return NativeWords.fill(NativeWords.MOVED_BODY, words, oldUrl, newUrl, name, fingerprint, nameDifference)
     }
 
+    /**
+     * This prompt's title and its accept ("Use new address") and decline ("Not now") words, by name (see AlertWords for why).
+     * MovedServerCheck hands the result to SecureAddressPrompt whole; NativeWordsResourcesTest pins both words per language.
+     */
+    fun alertWords(words: (String) -> String = NativeWords.english): AlertWords = AlertWords(
+        title = words(NativeWords.MOVED_TITLE),
+        accept = words(NativeWords.MOVED_USE_NEW_ADDRESS),
+        decline = words(NativeWords.MOVED_NOT_NOW),
+    )
+
     sealed class MoveStep {
         data class ClearNew(val url: String) : MoveStep()
         data class AddKnown(val url: String) : MoveStep()

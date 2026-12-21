@@ -7,9 +7,11 @@ import Foundation
 //  - every language has the same keys and the same %1$@... placeholders as the English, and every string fills;
 //  - the prompts BUILT from each language's real Localizable.strings still show what a person relies on to decide: the secure
 //    prompt shows the saved address and the FULL offered host (fixtures where one looks like the other, so a translation that
-//    shows the wrong one, or only part of the host, fails), and the moved prompt shows both addresses, the offered name, the
-//    code and the changed-name warning;
-//  - no decision depends on a button's words;
+//    shows the wrong one, or only part of the host, fails) with the host alone on its line, and the moved prompt shows both
+//    addresses, the offered name and the code, each on its own line in the English order, and the changed-name warning;
+//  - every shipped language has a PINNED row, written out and checked by a person: its exact button words and the exact text
+//    of both prompts from the hostile fixtures (the checks above see that a value is there, not what the words around it say);
+//  - no decision depends on a button's words, and the accepting words go on the button that accepts (AlertWords.label);
 //  - every language folder is registered in project.pbxproj (knownRegions, the variant groups, the Resources phase): a folder
 //    Xcode does not know about is silently left out of the app, and no build fails.
 // Fixtures are documentation-style addresses and invented names.
@@ -55,6 +57,52 @@ func nativePlaceholders(_ template: String) -> Set<Int> {
 func nativeWordsOf(_ language: String) -> NativeWords.Provider? {
     guard let table = stringsTable("ios/App/App/\(language).lproj/Localizable.strings") else { return nil }
     return NativeWords.provider(table)
+}
+
+/// One shipped language's known-good words, written out by hand (see "The pinned rows" in runNativeWordsTests for why).
+struct PinnedLanguage {
+    let secure: AlertWords
+    let moved: AlertWords
+    // The prompts from the guards' hostile fixtures: secure for the custom and the Tailscale address, moved with a changed name.
+    let secureCustom: String
+    let secureTailscale: String
+    let movedMessage: String
+}
+
+// One function per row, each string argument typed, so the compiler never has to infer one large literal.
+func pinnedEnglish() -> PinnedLanguage {
+    let custom: String = "Your server at http://nightlight.home.example.org:4000 offered this secure address:\n\n"
+        + "nightlight.home.example.org.x7q-secure.example.net:8443\n\n"
+        + "This is your own address for this server. Continue only if you set up this address yourself."
+    let tailscale: String = "Your server at http://nightlight-home-x7q.local:4000 offered this secure address:\n\n"
+        + "nightlight-home-x7q.tail9z3k.ts.net\n\n"
+        + "Only use it if you just turned on the secure address in your server's Settings \u{2192} Remote Access and this name matches."
+    let moved: String = "Nightlight found it again on your Wi-Fi.\nSaved address: http://192.168.1.50:4000\n"
+        + "New address: http://10.0.0.77:4001\nName: Offered-x7q\nCode: 9e8d7c6b\n"
+        + "The name is different from the one you saved (\"Stored-k3m\").\n"
+        + "Only use it if you recognise this address (check your server or router)."
+    return PinnedLanguage(secure: AlertWords(title: "Use this secure address?", accept: "Use it", decline: "Don't use it"),
+                          moved: AlertWords(title: "Your server has a new address", accept: "Use new address", decline: "Not now"),
+                          secureCustom: custom, secureTailscale: tailscale, movedMessage: moved)
+}
+
+// Checked by the author against the English; French is a machine draft that no native reader has seen yet.
+func pinnedFrench() -> PinnedLanguage {
+    let custom: String = "Votre serveur à l’adresse http://nightlight.home.example.org:4000 propose cette adresse sécurisée :\n\n"
+        + "nightlight.home.example.org.x7q-secure.example.net:8443\n\n"
+        + "Il s’agit de votre propre adresse pour ce serveur. Ne continuez que si vous avez configuré cette adresse vous-même."
+    let tailscale: String = "Votre serveur à l’adresse http://nightlight-home-x7q.local:4000 propose cette adresse sécurisée :\n\n"
+        + "nightlight-home-x7q.tail9z3k.ts.net\n\n"
+        + "Ne l’utilisez que si vous venez d’activer l’adresse sécurisée dans les Paramètres \u{2192} Accès à distance de votre "
+        + "serveur et que ce nom correspond."
+    let moved: String = "Nightlight l’a retrouvé sur votre Wi-Fi.\nAdresse enregistrée : http://192.168.1.50:4000\n"
+        + "Nouvelle adresse : http://10.0.0.77:4001\nNom : Offered-x7q\nCode : 9e8d7c6b\n"
+        + "Ce nom diffère de celui que vous aviez enregistré (« Stored-k3m »).\n"
+        + "Ne l’utilisez que si vous reconnaissez cette adresse (vérifiez sur votre serveur ou votre routeur)."
+    return PinnedLanguage(secure: AlertWords(title: "Utiliser cette adresse sécurisée ?", accept: "L’utiliser", decline: "Ne pas l’utiliser"),
+                          moved: AlertWords(title: "Votre serveur a une nouvelle adresse", accept: "Utiliser la nouvelle adresse",
+                                            decline: "Plus tard"),
+                          secureCustom: custom, secureTailscale: tailscale, movedMessage: moved)
 }
 
 func runNativeWordsTests() {
@@ -146,6 +194,12 @@ func runNativeWordsTests() {
             check(tailscaleBody.contains("nightlight-home-x7q.tail9z3k.ts.net"), language + ": the Tailscale prompt lost the full host")
             checkEqual(tailscaleBody, NativeWords.fill(NativeWords.secureBodyTailscale, words, tailscaleSaved,
                                                        "nightlight-home-x7q.tail9z3k.ts.net"), language)
+            // The host ALONE on its own line, as in English: a translation that swapped the two places (the saved address on
+            // the host's line, the host inside the sentence) still contains both, and only this sees it (8c review).
+            check(customBody.components(separatedBy: "\n").contains("nightlight.home.example.org.x7q-secure.example.net:8443"),
+                  language + ": the custom host is not alone on its own line")
+            check(tailscaleBody.components(separatedBy: "\n").contains("nightlight-home-x7q.tail9z3k.ts.net"),
+                  language + ": the Tailscale host is not alone on its own line")
             check(NativeWords.fill(NativeWords.secureBodyCustom, words, "a", "b")
                   != NativeWords.fill(NativeWords.secureBodyTailscale, words, "a", "b"),
                   language + ": the custom and Tailscale instructions are the same text")
@@ -175,6 +229,78 @@ func runNativeWordsTests() {
                                                          fingerprint: "9e8d7c6b", words: words)
             check(unnamed.contains(DiscoveryRules.DEFAULT_NAME), language + ": no name shown when the server sent none")
         }
+    }
+
+    // Each value on a line of its own, in the English order: saved address, new address, name, code; then the warning on a
+    // line of its own. A translation that swapped two places (old and new, or name and code) keeps every value, so `contains`
+    // passes; the order does not (8c review). A language that needs another order changes this test and its pinned row.
+    test("native words: the moved prompt in every language keeps each value on its own line, in the English order") {
+        let values = ["http://192.168.1.50:4000", "http://10.0.0.77:4001", "Offered-x7q", "9e8d7c6b", "Stored-k3m"]
+        for language in languages {
+            guard let words = nativeWordsOf(language) else { continue }
+            let message = MovedServerRules.promptMessage(oldUrl: values[0], newUrl: values[1], offeredName: values[2],
+                                                         storedName: values[4], fingerprint: values[3], words: words)
+            let lines = message.components(separatedBy: "\n")
+            var at: [Int] = []
+            for value in values {
+                checkEqual(lines.filter { $0.contains(value) }.count, 1, language + ": " + value + " is not on exactly one line")
+                at.append(lines.firstIndex { $0.contains(value) } ?? -1)
+            }
+            check(at[0] >= 0 && at[0] < at[1] && at[1] < at[2] && at[2] < at[3],
+                  language + ": saved address, new address, name and code are not in that order")
+            check(at[4] >= 0 && !at[0..<4].contains(at[4]), language + ": the warning shares a line with another value")
+        }
+    }
+
+    // ---- The pinned rows: what each shipped language must show, checked by a person ----
+    //
+    // WHY (8c review, Codex P1 and Opus M2): the checks above prove a value is THERE, not what the words around it say: a
+    // translation that swapped "use it" and "don't use it", or whose warning said the names MATCH, passes all of them. A row is
+    // written out by hand and checked once by someone who reads the language; any later change to that language's file then
+    // fails here until its row is changed too, on purpose. The French row was checked by the author against the English
+    // (French is a machine draft; no native reader has seen it). Adding a language means adding its row: the first test below
+    // fails until it is there. The prompts use the hostile fixtures of the guards above (secure: custom and Tailscale; moved:
+    // a changed name, so the warning is in it).
+    let pinned: [String: PinnedLanguage] = ["en": pinnedEnglish(), "fr": pinnedFrench()]
+
+    test("native words: every shipped language has a pinned row, and every pinned row is shipped") {
+        checkEqual(Set(pinned.keys), Set(languages), "add the new language's row to `pinned` (docs/platforms.md, Adding a language)")
+    }
+
+    test("native words: each shipped language shows exactly its pinned words and prompts") {
+        for language in languages {
+            guard let row = pinned[language], let words = nativeWordsOf(language) else { continue }
+            checkEqual(PromptGate.alertWords(words: words), row.secure, language + ": the secure-address alert's words")
+            checkEqual(MovedServerRules.alertWords(words: words), row.moved, language + ": the moved-server alert's words")
+            checkEqual(PromptGate.promptBody(savedAddress: "http://nightlight.home.example.org:4000",
+                                             candidate: "https://nightlight.home.example.org.x7q-secure.example.net:8443", words: words),
+                       row.secureCustom, language + ": the custom secure prompt")
+            checkEqual(PromptGate.promptBody(savedAddress: "http://nightlight-home-x7q.local:4000",
+                                             candidate: "https://nightlight-home-x7q.tail9z3k.ts.net", words: words),
+                       row.secureTailscale, language + ": the Tailscale secure prompt")
+            checkEqual(MovedServerRules.promptMessage(oldUrl: "http://192.168.1.50:4000", newUrl: "http://10.0.0.77:4001",
+                                                      offeredName: "Offered-x7q", storedName: "Stored-k3m",
+                                                      fingerprint: "9e8d7c6b", words: words),
+                       row.movedMessage, language + ": the moved-server prompt")
+        }
+    }
+
+    // Which words go on which button: AddressPrompt takes AlertWords whole, and AlertWords.label is keyed by the same Button
+    // that PromptGate.outcome(of:) decides by. So the accepting words sit on the button that accepts, in every language.
+    test("native words: the accepting words go on the button that accepts, in English and in every shipped language") {
+        checkEqual(PromptGate.alertWords(), AlertWords(title: "Use this secure address?", accept: "Use it", decline: "Don't use it"))
+        checkEqual(MovedServerRules.alertWords(),
+                   AlertWords(title: "Your server has a new address", accept: "Use new address", decline: "Not now"))
+        for language in languages {
+            guard let words = nativeWordsOf(language) else { continue }
+            for alert in [PromptGate.alertWords(words: words), MovedServerRules.alertWords(words: words)] {
+                checkEqual(alert.label(.accept), alert.accept, language + ": " + alert.title)
+                checkEqual(alert.label(.decline), alert.decline, language + ": " + alert.title)
+                check(alert.accept != alert.decline, language + ": " + alert.title + ": both buttons read the same")
+            }
+        }
+        checkEqual(PromptGate.outcome(of: .accept), PromptGate.Outcome.accepted)
+        checkEqual(PromptGate.outcome(of: .decline), PromptGate.Outcome.declined)
     }
 
     test("native words: each alert's buttons are two different, non-blank words in every language") {

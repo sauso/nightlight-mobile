@@ -76,6 +76,13 @@ enum MovedServerRules {
         return NativeWords.fill(NativeWords.movedBody, words, oldUrl, newUrl, name, fingerprint, nameDifference)
     }
 
+    /// This alert's title and its accept ("Use new address") and decline ("Not now") words, by name (see AlertWords for why).
+    /// MovedServerCheck hands the result to AddressPrompt whole; NativeWordsTests pins both words per language.
+    static func alertWords(words: NativeWords.Provider = NativeWords.localized) -> AlertWords {
+        return AlertWords(title: words(NativeWords.movedTitle), accept: words(NativeWords.movedUseNewAddress),
+                          decline: words(NativeWords.movedNotNow))
+    }
+
     enum MoveStep: Equatable {
         case clearNew(String)
         case addKnown(String)

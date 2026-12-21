@@ -127,6 +127,17 @@ class PromptGate {
         const val DONT_USE_IT_BUTTON = "Don't use it"
 
         /**
+         * This prompt's title and its accept and decline words, by name (see AlertWords for why). ServerConfigPlugin hands the
+         * result to SecureAddressPrompt whole; NativeWordsResourcesTest checks, for every packaged language, that `accept` is that
+         * language's pinned "use it" and `decline` its "don't use it".
+         */
+        fun alertWords(words: (String) -> String = NativeWords.english): AlertWords = AlertWords(
+            title = words(NativeWords.SECURE_TITLE),
+            accept = words(NativeWords.SECURE_USE_IT),
+            decline = words(NativeWords.SECURE_DONT_USE_IT),
+        )
+
+        /**
          * What a tap on one of the dialog's two buttons means, by WHICH button it is: the positive one accepts, the negative one
          * declines. Never by the button's words: they are translated (NativeWords), and a decision read from a label would change
          * with the phone's language. SecureAddressPrompt binds each listener to its button through this, and both callers put the

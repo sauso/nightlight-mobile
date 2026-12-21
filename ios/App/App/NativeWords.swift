@@ -124,3 +124,25 @@ enum NativeWords {
         return String(out)
     }
 }
+
+/// The words of one alert, BY NAME: its title, the words that ACCEPT and the words that DECLINE (8c review, Opus M1 and Codex
+/// P1). WHY a type and not three strings: AddressPrompt.present took the title and the two button words as a positional pair of
+/// strings, so swapping "Use it" and "Don't use it" at a call site compiled, and every test still passed (they checked the word
+/// table, not which word went on which button). Now each prompt's rule builds this (PromptGate.alertWords,
+/// MovedServerRules.alertWords), the callers hand it over whole, and `label(_:)` is the ONE place a word meets a button, keyed
+/// by the same PromptGate.Button that PromptGate.outcome(of:) turns into the decision. NativeWordsTests pins both, per language.
+struct AlertWords: Equatable {
+    let title: String
+    let accept: String
+    let decline: String
+
+    /// The words on `button`: the accepting words on the button whose tap PromptGate.outcome(of:) makes `.accepted`.
+    func label(_ button: PromptGate.Button) -> String {
+        switch button {
+        case .accept:
+            return accept
+        case .decline:
+            return decline
+        }
+    }
+}

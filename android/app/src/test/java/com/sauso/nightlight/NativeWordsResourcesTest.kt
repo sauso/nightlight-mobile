@@ -22,8 +22,12 @@ import javax.xml.parsers.DocumentBuilderFactory
  *  3. every string of every language formats with sample arguments (a stray `%` fails here, not on a phone), and is written the
  *     way Android reads it (an unescaped apostrophe or double quote, which Android refuses or drops, fails here);
  *  4. the two confirmation prompts, BUILT from each language through the real rules, still show what makes them a gate: the
- *     secure-address prompt the saved address and the FULL host, the moved-server prompt the new and old addresses, the offered
- *     name, the code and, when the saved name differs, the warning naming it.
+ *     secure-address prompt the saved address and the FULL host (alone on its line), the moved-server prompt the old and new
+ *     addresses, the offered name and the code, each on its own line in that order, and, when the saved name differs, the
+ *     warning naming it;
+ *  5. every shipped language has a PINNED row, written out and checked by a person: its exact button words and the exact
+ *     text of both prompts from a hostile fixture. The checks in 4 see that a value is there, not what the words around it
+ *     say (swapped button words, a warning that says the names match); the row does, for the languages shipped today.
  *
  * What Android does with these files on a phone (picking values-fr on a French phone) is the platform's, and is not tested here.
  */
@@ -238,6 +242,15 @@ class NativeWordsResourcesTest {
         }
     }
 
+    // A blank string is valid XML and formats fine, so nothing above sees it; on a phone it is an empty notification line or a
+    // button with no words (8c review: iOS had this check, Android did not).
+    @Test
+    fun `every string of every language has words in it, the notification's included`() {
+        for ((lang, table) in tables()) {
+            for ((key, text) in texts(table)) assertTrue("$lang/$key is blank", text.isNotBlank())
+        }
+    }
+
     // ---- 4. The gates, built from each language through the real rules ----
 
     // The saved address shares the host's first labels, so a translation that showed the saved address where the host belongs
@@ -248,6 +261,13 @@ class NativeWordsResourcesTest {
     private val tailscaleSaved = "http://nightlight-home-x7q.local:4000"
     private val tailscaleCandidate = "https://nightlight-home-x7q.tail9z3k.ts.net"
     private val tailscaleHost = "nightlight-home-x7q.tail9z3k.ts.net"
+
+    // The moved-server fixture: every value distinct from the others, so one cannot stand in for another.
+    private val movedOld = "http://192.168.1.50:4000"
+    private val movedNew = "http://10.0.0.77:4001"
+    private val movedOffered = "Offered-x7q"
+    private val movedStored = "Stored-k3m"
+    private val movedCode = "9e8d7c6b"
 
     @Test
     fun `the fixtures are the shapes the prompt really gets`() {
@@ -266,32 +286,147 @@ class NativeWordsResourcesTest {
             val tailscale = PromptGate.promptBody(tailscaleSaved, tailscaleCandidate, words)
             assertTrue("$lang (Tailscale) lost the saved address: $tailscale", tailscale.contains(tailscaleSaved))
             assertTrue("$lang (Tailscale) lost the full host: $tailscale", tailscale.contains(tailscaleHost))
+            // The host ALONE on its own line, as in English: a translation that swapped the two places (the saved address on
+            // the host's line, the host inside the sentence) still contains both, and only this sees it (8c review).
+            assertTrue("$lang (custom): the host is not alone on its own line: $custom", custom.split("\n").contains(customHost))
+            assertTrue("$lang (Tailscale): the host is not alone on its own line: $tailscale",
+                tailscale.split("\n").contains(tailscaleHost))
+            // The custom domain's instruction must not be the Tailscale one (it points at Settings, where a custom domain is
+            // not listed). The same values in both, so only the instruction can differ.
+            assertNotEquals("$lang: the custom and Tailscale instructions are the same text",
+                NativeWords.fill(NativeWords.SECURE_BODY_CUSTOM, words, "a", "b"),
+                NativeWords.fill(NativeWords.SECURE_BODY_TAILSCALE, words, "a", "b"))
         }
     }
 
     @Test
     fun `in every language the moved-server prompt shows both addresses, the offered name, the code and the name warning`() {
-        // Each value is distinct from the others, so one cannot stand in for another in `contains`.
-        val old = "http://192.168.1.50:4000"
-        val new = "http://10.0.0.77:4001"
-        val offered = "Offered-x7q"
-        val stored = "Stored-k3m"
-        val code = "9e8d7c6b"
         for ((lang, table) in tables()) {
             val words = provider(texts(table))
-            val message = MovedServerRules.promptMessage(old, new, offered, stored, code, words)
-            for ((what, value) in listOf("new address" to new, "old address" to old, "offered name" to offered, "code" to code,
-                    "saved name" to stored)) {
+            val message = MovedServerRules.promptMessage(movedOld, movedNew, movedOffered, movedStored, movedCode, words)
+            for ((what, value) in listOf("new address" to movedNew, "old address" to movedOld, "offered name" to movedOffered,
+                    "code" to movedCode, "saved name" to movedStored)) {
                 assertTrue("$lang lost the $what: $message", message.contains(value))
             }
-            val warning = NativeWords.fill(NativeWords.MOVED_NAME_DIFFERS, words, stored)
+            val warning = NativeWords.fill(NativeWords.MOVED_NAME_DIFFERS, words, movedStored)
             assertTrue("$lang: an empty name warning", warning.isNotBlank())
             assertTrue("$lang lost the name warning: $message", message.contains("\n" + warning))
             // The warning comes from the rule, not the wording: with the same name it is not there.
-            val same = MovedServerRules.promptMessage(old, new, offered, offered, code, words)
+            val same = MovedServerRules.promptMessage(movedOld, movedNew, movedOffered, movedOffered, movedCode, words)
             assertFalse("$lang warns about an unchanged name: $same",
-                same.contains(NativeWords.fill(NativeWords.MOVED_NAME_DIFFERS, words, offered)))
+                same.contains(NativeWords.fill(NativeWords.MOVED_NAME_DIFFERS, words, movedOffered)))
         }
+    }
+
+    // Each value on a line of its own, in the English order: old address, new address, name, code; then the warning on a line
+    // of its own. A translation that swapped two places (old and new, or name and code) keeps every value, so `contains` passes;
+    // the order does not (8c review). A language that needs another order changes this test and its pinned row, on purpose.
+    @Test
+    fun `in every language the moved-server prompt keeps each value on its own line, in the English order`() {
+        for ((lang, table) in tables()) {
+            val words = provider(texts(table))
+            val message = MovedServerRules.promptMessage(movedOld, movedNew, movedOffered, movedStored, movedCode, words)
+            val lines = message.split("\n")
+            val at = listOf(movedOld, movedNew, movedOffered, movedCode, movedStored).map { value ->
+                assertEquals("$lang: $value is not on exactly one line: $message", 1, lines.count { it.contains(value) })
+                lines.indexOfFirst { it.contains(value) }
+            }
+            assertTrue("$lang: old address, new address, name and code are not in that order: $message",
+                at[0] < at[1] && at[1] < at[2] && at[2] < at[3])
+            assertFalse("$lang: the warning shares a line with another value: $message", at[4] in at.subList(0, 4))
+        }
+    }
+
+    // ---- 5. The pinned rows: what each shipped language must show, checked by a person ----
+
+    /**
+     * One shipped language's known-good words (8c review, Codex P1 and Opus M2). WHY: the checks above prove a value is THERE,
+     * not what the words around it say: a translation that swapped "use it" and "don't use it", or whose warning said the names
+     * MATCH, passes all of them. A row is written out by hand and checked once by someone who reads the language; any later
+     * change to that language's file then fails here until its row is changed too, on purpose. The French row was checked by the
+     * author against the English (French is a machine draft; no native reader has seen it). Adding a language means adding its
+     * row: the next test fails until it is there.
+     */
+    private data class Pinned(
+        val secureTitle: String, val secureAccept: String, val secureDecline: String,
+        val movedTitle: String, val movedAccept: String, val movedDecline: String,
+        // The two prompts from the hostile fixtures above: secure for the custom and the Tailscale address, moved with a
+        // changed name (so the warning is in it).
+        val secureCustom: String, val secureTailscale: String, val moved: String,
+    )
+
+    private val pinned: Map<String, Pinned> = mapOf(
+        "en" to Pinned(
+            secureTitle = "Use this secure address?", secureAccept = "Use it", secureDecline = "Don't use it",
+            movedTitle = "Your server has a new address", movedAccept = "Use new address", movedDecline = "Not now",
+            secureCustom = "Your server at http://nightlight.home.example.org:4000 offered this secure address:\n\n" +
+                "nightlight.home.example.org.x7q-secure.example.net:8443\n\n" +
+                "This is your own address for this server. Continue only if you set up this address yourself.",
+            secureTailscale = "Your server at http://nightlight-home-x7q.local:4000 offered this secure address:\n\n" +
+                "nightlight-home-x7q.tail9z3k.ts.net\n\n" +
+                "Only use it if you have just turned on the secure address in your server's Settings → Remote Access " +
+                "and the name matches the one shown there.",
+            moved = "Nightlight found it again on your Wi-Fi.\n\n" +
+                "Old address: http://192.168.1.50:4000\nNew address: http://10.0.0.77:4001\nName: Offered-x7q\nCode: 9e8d7c6b\n" +
+                "The name is different from the one you saved (\"Stored-k3m\").\n\n" +
+                "Only use it if you recognise this address (check your server or router).",
+        ),
+        "fr" to Pinned(
+            secureTitle = "Utiliser cette adresse sécurisée ?", secureAccept = "L’utiliser", secureDecline = "Ne pas l’utiliser",
+            movedTitle = "Votre serveur a une nouvelle adresse", movedAccept = "Utiliser la nouvelle adresse",
+            movedDecline = "Plus tard",
+            secureCustom = "Votre serveur à l’adresse http://nightlight.home.example.org:4000 propose cette adresse sécurisée :\n\n" +
+                "nightlight.home.example.org.x7q-secure.example.net:8443\n\n" +
+                "Il s’agit de votre propre adresse pour ce serveur. Ne continuez que si vous avez configuré cette adresse vous-même.",
+            secureTailscale = "Votre serveur à l’adresse http://nightlight-home-x7q.local:4000 propose cette adresse sécurisée :\n\n" +
+                "nightlight-home-x7q.tail9z3k.ts.net\n\n" +
+                "Ne l’utilisez que si vous venez d’activer l’adresse sécurisée dans les Paramètres → Accès à distance de votre " +
+                "serveur et que le nom correspond à celui qui y est affiché.",
+            moved = "Nightlight l’a retrouvé sur votre Wi-Fi.\n\n" +
+                "Ancienne adresse : http://192.168.1.50:4000\nNouvelle adresse : http://10.0.0.77:4001\nNom : Offered-x7q\n" +
+                "Code : 9e8d7c6b\nCe nom diffère de celui que vous aviez enregistré (« Stored-k3m »).\n\n" +
+                "Ne l’utilisez que si vous reconnaissez cette adresse (vérifiez sur votre serveur ou votre routeur).",
+        ),
+    )
+
+    @Test
+    fun `every shipped language has a pinned row, and every pinned row is shipped`() {
+        assertEquals("add the new language's row to `pinned` (docs/platforms.md, Adding a language)", languageFiles().keys, pinned.keys)
+    }
+
+    @Test
+    fun `each shipped language shows exactly its pinned words and prompts`() {
+        for ((lang, table) in tables()) {
+            val row = pinned[lang] ?: continue // the test above fails for a language with no row
+            val words = provider(texts(table))
+            assertEquals("$lang: the secure-address alert's words", AlertWords(row.secureTitle, row.secureAccept, row.secureDecline),
+                PromptGate.alertWords(words))
+            assertEquals("$lang: the moved-server alert's words", AlertWords(row.movedTitle, row.movedAccept, row.movedDecline),
+                MovedServerRules.alertWords(words))
+            assertEquals("$lang: the custom secure prompt", row.secureCustom, PromptGate.promptBody(savedLookalike, customCandidate, words))
+            assertEquals("$lang: the Tailscale secure prompt", row.secureTailscale,
+                PromptGate.promptBody(tailscaleSaved, tailscaleCandidate, words))
+            assertEquals("$lang: the moved-server prompt", row.moved,
+                MovedServerRules.promptMessage(movedOld, movedNew, movedOffered, movedStored, movedCode, words))
+        }
+    }
+
+    // Which words go on which button: the dialog takes AlertWords whole, and AlertWords.label is keyed by the same Button that
+    // PromptGate.outcomeOf decides by. So the accepting words sit on the button that accepts, in every language (8c review).
+    @Test
+    fun `the accepting words go on the button that accepts, in English and in every shipped language`() {
+        assertEquals(AlertWords("Use this secure address?", "Use it", "Don't use it"), PromptGate.alertWords())
+        assertEquals(AlertWords("Your server has a new address", "Use new address", "Not now"), MovedServerRules.alertWords())
+        for ((lang, table) in tables()) {
+            val words = provider(texts(table))
+            for (alert in listOf(PromptGate.alertWords(words), MovedServerRules.alertWords(words))) {
+                assertEquals("$lang: ${alert.title}", alert.accept, alert.label(PromptGate.Button.POSITIVE))
+                assertEquals("$lang: ${alert.title}", alert.decline, alert.label(PromptGate.Button.NEGATIVE))
+                assertNotEquals("$lang: ${alert.title}: both buttons read the same", alert.accept, alert.decline)
+            }
+        }
+        assertEquals(PromptGate.Outcome.USE_IT, PromptGate.outcomeOf(PromptGate.Button.POSITIVE))
+        assertEquals(PromptGate.Outcome.DONT_USE_IT, PromptGate.outcomeOf(PromptGate.Button.NEGATIVE))
     }
 
     @Test

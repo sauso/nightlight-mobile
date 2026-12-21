@@ -1233,12 +1233,12 @@ final class AddressPrompt {
     /// refused, the slot released, NO decline stored (fail closed, addendum review).
     /// The secure-address alert, in the phone's language (NativeWords; English when the language has no Localizable.strings).
     func present(_ serial: Int, message: String) {
-        let words: NativeWords.Provider = NativeWords.localized
-        present(serial, title: words(NativeWords.secureTitle), message: message,
-                declineButton: words(NativeWords.secureDontUseIt), acceptButton: words(NativeWords.secureUseIt))
+        present(serial, message: message, text: PromptGate.alertWords())
     }
 
-    func present(_ serial: Int, title: String, message: String, declineButton: String, acceptButton: String) {
+    /// `text` comes whole from the prompt's rule (PromptGate.alertWords or MovedServerRules.alertWords), never as loose
+    /// strings, so no caller can put the declining words on the accepting button (8c review).
+    func present(_ serial: Int, message: String, text: AlertWords) {
         if !isCurrent(serial) { return }
         let delegate: AppDelegate? = UIApplication.shared.delegate as? AppDelegate
         let root: UIViewController? = delegate?.window?.rootViewController
@@ -1247,14 +1247,15 @@ final class AddressPrompt {
             finish(serial, .notAnswered, dismissAlert: false)
             return
         }
-        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        let alert = UIAlertController(title: text.title, message: message, preferredStyle: .alert)
         // Both buttons are `.default`, with no `.cancel` one, on purpose: UIKit maps a `.cancel` action to the Escape key of an
         // iPad keyboard, and a decline is stored only for a real tap on "Don't use it" (addendum review). Unconfirmed on a device.
-        // Each action passes which button it IS (PromptGate.outcome(of:)), never its title: the titles are translated (8c).
-        alert.addAction(UIAlertAction(title: declineButton, style: .default, handler: { (_: UIAlertAction) -> Void in
+        // Each action's words AND its outcome come from the same Button (AlertWords.label, PromptGate.outcome(of:)), both pure
+        // and tested; the words are only shown (they are translated, 8c), they decide nothing.
+        alert.addAction(UIAlertAction(title: text.label(.decline), style: .default, handler: { (_: UIAlertAction) -> Void in
             AddressPrompt.shared.finish(serial, PromptGate.outcome(of: .decline), dismissAlert: false)
         }))
-        alert.addAction(UIAlertAction(title: acceptButton, style: .default, handler: { (_: UIAlertAction) -> Void in
+        alert.addAction(UIAlertAction(title: text.label(.accept), style: .default, handler: { (_: UIAlertAction) -> Void in
             AddressPrompt.shared.finish(serial, PromptGate.outcome(of: .accept), dismissAlert: false)
         }))
         markShown(serial, alert: alert)

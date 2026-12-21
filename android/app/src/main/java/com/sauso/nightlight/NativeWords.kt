@@ -124,3 +124,19 @@ object NativeWords {
 
     fun channelDescription(words: (String) -> String = english): String = words(NOTIFICATION_CHANNEL_DESCRIPTION)
 }
+
+/**
+ * The words of one confirmation dialog, BY NAME: its title, the words that ACCEPT and the words that DECLINE (8c review, Opus M1
+ * and Codex P1). WHY a type and not three strings: the dialog took the title and the two labels as a positional pair of strings,
+ * so swapping "Use it" and "Don't use it" at a call site compiled, and every test still passed (they checked the word table,
+ * not which word went on which button). Now each prompt's rule builds this (PromptGate.alertWords, MovedServerRules.alertWords),
+ * the callers hand it over whole, and [label] is the ONE place a word meets a button, keyed by the same [PromptGate.Button] that
+ * PromptGate.outcomeOf turns into the decision. NativeWordsResourcesTest pins both, per language.
+ */
+data class AlertWords(val title: String, val accept: String, val decline: String) {
+    /** The words on [button]: the accepting words on the positive button, the one PromptGate.outcomeOf makes USE_IT. */
+    fun label(button: PromptGate.Button): String = when (button) {
+        PromptGate.Button.POSITIVE -> accept
+        PromptGate.Button.NEGATIVE -> decline
+    }
+}

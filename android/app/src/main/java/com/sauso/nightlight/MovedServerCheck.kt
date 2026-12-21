@@ -133,8 +133,9 @@ class MovedServerCheck(private val activity: MainActivity) {
             endRun()
             return
         }
-        // In the phone's language (AndroidWords; translations phase 8c). The accepting words go on the POSITIVE button, which
-        // is what makes a tap on it USE_IT (PromptGate.outcomeOf): the words themselves decide nothing.
+        // In the phone's language (AndroidWords; translations phase 8c). MovedServerRules.alertWords names the accepting and the
+        // declining words, and AlertWords.label puts the accepting ones on the POSITIVE button, which is what makes a tap on it
+        // USE_IT (PromptGate.outcomeOf): the words themselves decide nothing.
         val words = AndroidWords.of(activity)
         val message = MovedServerRules.promptMessage(old, card.url, card.name,
             ServerConfigPlugin.getStoredName(context, old), card.fingerprint, words)
@@ -144,8 +145,7 @@ class MovedServerCheck(private val activity: MainActivity) {
             worker.post { handleOutcome(gen, old, wanted, pairUrlAtCheck, card, result) }
         }
         pendingPrompt = prompt
-        prompt.show(activity, message, words(NativeWords.MOVED_TITLE),
-            words(NativeWords.MOVED_USE_NEW_ADDRESS), words(NativeWords.MOVED_NOT_NOW), requireResumed = true)
+        prompt.show(activity, message, alert = MovedServerRules.alertWords(words), requireResumed = true)
     }
 
     private fun handleOutcome(gen: Int, old: String, wanted: String, pairUrlAtCheck: String?,

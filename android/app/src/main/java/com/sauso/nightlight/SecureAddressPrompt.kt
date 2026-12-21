@@ -45,10 +45,14 @@ internal class SecureAddressPrompt(
     // The dialog on screen. Main thread only.
     private var dialog: AlertDialog? = null
 
-    /** Shows the prompt on [activity], on the main thread. No activity, or one that is going away, ends it as NO_WINDOW. */
+    /**
+     * Shows the prompt on [activity], on the main thread. No activity, or one that is going away, ends it as NO_WINDOW. [alert]
+     * comes whole from the prompt's rule (PromptGate.alertWords or MovedServerRules.alertWords), never as loose strings, so no
+     * caller can put the declining words on the accepting button (8c review).
+     */
     fun show(
         activity: Activity?, message: String,
-        title: String = TITLE, positiveLabel: String = USE_IT, negativeLabel: String = DONT_USE_IT,
+        alert: AlertWords = PromptGate.alertWords(),
         requireResumed: Boolean = false,
     ) {
         main.post {
@@ -61,11 +65,16 @@ internal class SecureAddressPrompt(
             }
             try {
                 val d = AlertDialog.Builder(activity)
-                    .setTitle(title)
+                    .setTitle(alert.title)
                     .setMessage(message)
-                    // Each listener is bound to its BUTTON; the label is only shown (it is translated, so it must decide nothing).
-                    .setPositiveButton(positiveLabel) { _, _ -> finish(PromptGate.outcomeOf(PromptGate.Button.POSITIVE)) }
-                    .setNegativeButton(negativeLabel) { _, _ -> finish(PromptGate.outcomeOf(PromptGate.Button.NEGATIVE)) }
+                    // Each button's words AND its listener come from the same Button (AlertWords.label, PromptGate.outcomeOf), both
+                    // pure and tested; the label is only shown (it is translated, so it must decide nothing).
+                    .setPositiveButton(alert.label(PromptGate.Button.POSITIVE)) { _, _ ->
+                        finish(PromptGate.outcomeOf(PromptGate.Button.POSITIVE))
+                    }
+                    .setNegativeButton(alert.label(PromptGate.Button.NEGATIVE)) { _, _ ->
+                        finish(PromptGate.outcomeOf(PromptGate.Button.NEGATIVE))
+                    }
                     .setCancelable(false)
                     .setOnDismissListener { finish(PromptGate.Outcome.DISMISSED) }
                     .create()
