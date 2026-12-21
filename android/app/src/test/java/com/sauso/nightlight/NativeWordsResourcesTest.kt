@@ -14,7 +14,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * The packaged words of the native prompts and the notification, in EVERY language the app ships (translations phase 8c, #1282;
- * Codex plan review M3 and M5). It reads the real `res/values*/strings.xml` files, the ones Android packages, not a copy, and
+ * Codex plan review M3 and M5). It reads the real strings.xml of every `res/values-<language>` folder (and `res/values`), the ones
+ * Android packages, not a copy. (Not written as a glob: a star then a slash would END this block comment, which broke CI once.) It
  * holds them to four things:
  *  1. the English file equals NativeWords.ENGLISH, the English the rules tests pin, so the two cannot drift;
  *  2. every language has exactly the English names, and the same `%n$s` placeholders in each string;
