@@ -199,47 +199,86 @@
   <div class="card">
     <img src="icon-192.png" alt="" class="app-icon" />
     <h1>Nightlight</h1>
-    <p class="tagline">Connect to your server to watch over the nursery.</p>
+    <p class="tagline" data-i18n="setup.tagline">Connect to your server to watch over the nursery.</p>
 
     <!-- "Look for my Nightlight" (#20). Hidden until the script sees the native search exists (Android today; not
          iOS yet), so on iOS the search never appears and the address box works as before. -->
-    <section id="find" class="find" aria-label="Find your Nightlight" hidden>
-      <p class="find-intro">Make sure your phone is on your home Wi-Fi.</p>
-      <button id="look" type="button">Look for my Nightlight</button>
+    <section id="find" class="find" aria-label="Find your Nightlight" data-i18n-attr="aria-label:find.label" hidden>
+      <p class="find-intro" data-i18n="find.intro">Make sure your phone is on your home Wi-Fi.</p>
+      <button id="look" type="button" data-i18n="find.look">Look for my Nightlight</button>
       <p id="find-status" class="find-status" role="status" aria-live="polite"></p>
       <div id="found-list" class="found-list"></div>
       <p id="find-details" class="hint" hidden></p>
       <div id="find-help" class="find-help" hidden>
-        <p>No Nightlight found yet.</p>
+        <p data-i18n="find.helpTitle">No Nightlight found yet.</p>
         <ul>
-          <li>Is your phone on the same Wi-Fi as your Nightlight server?</li>
-          <li>Is the server switched on and running?</li>
-          <li>Guest Wi-Fi often keeps devices apart. Try your main Wi-Fi.</li>
-          <li>Is your server running in Docker on the default bridge network? Then it can't be found this way;
+          <li data-i18n="find.help.wifi">Is your phone on the same Wi-Fi as your Nightlight server?</li>
+          <li data-i18n="find.help.running">Is the server switched on and running?</li>
+          <li data-i18n="find.help.guest">Guest Wi-Fi often keeps devices apart. Try your main Wi-Fi.</li>
+          <li data-i18n="find.help.docker">Is your server running in Docker on the default bridge network? Then it can't be found this way;
             type its address below.</li>
-          <li>If your phone uses a VPN, turn it off while searching, or allow access to your local network.</li>
-          <li>You can always enter the address below.</li>
+          <li data-i18n="find.help.vpn">If your phone uses a VPN, turn it off while searching, or allow access to your local network.</li>
+          <li data-i18n="find.help.always">You can always enter the address below.</li>
         </ul>
       </div>
-      <button id="search-again" type="button" class="secondary" hidden>Search again</button>
-      <div class="divider" aria-hidden="true">or enter an address</div>
+      <button id="search-again" type="button" class="secondary" data-i18n="find.again" hidden>Search again</button>
+      <div class="divider" aria-hidden="true" data-i18n="find.or">or enter an address</div>
     </section>
 
-    <label for="server">Server address</label>
+    <label for="server" data-i18n="setup.addressLabel">Server address</label>
     <input id="server" type="url" inputmode="url" autocapitalize="none" autocomplete="off" autocorrect="off"
            spellcheck="false" placeholder="nightlight.example.com" />
-    <p class="hint">The same address you use in your browser — a domain or IP address, e.g. 192.168.1.50:4000.</p>
+    <p class="hint" data-i18n="setup.addressHint">The same address you use in your browser — a domain or IP address, e.g. 192.168.1.50:4000.</p>
 
-    <button id="connect">Connect</button>
+    <button id="connect" data-i18n="setup.connect">Connect</button>
     <div id="error" class="error"></div>
 
     <div id="saved" class="saved">
-      <p class="saved-title">Saved servers</p>
+      <p class="saved-title" data-i18n="saved.title">Saved servers</p>
       <div id="saved-list"></div>
     </div>
   </div>
 
+<script src="words.js"></script>
 <script>
+  // ---- Words (translations phase 8b, #1282) ----
+  // This page shows before any server is known, so it follows the PHONE's language (words.js: navigator.languages,
+  // English by default and as the fallback). The markup carries its English and a data-i18n key; apply() swaps in the
+  // phone's language. Strings this script builds go through t() below.
+  //
+  // EN is the English of every string THIS script builds, used only when words.js did not load (a bundled file, so
+  // "never", but then setup must still work and read right). tests/words.test.mjs holds it equal to the English table
+  // in words.js, so the two cannot drift apart.
+  const EN = {
+    'setup.connect': 'Connect',
+    'setup.connecting': 'Connecting…',
+    'setup.connected': 'Connected',
+    'saved.forget': 'Forget {url}',
+    'find.looking': 'Looking on your Wi-Fi…',
+    'find.stillLooking': 'Still looking…',
+    'find.stopped': 'Stopped looking.',
+    'find.stoppedWithCount': '{count}. Stopped looking.',
+    'find.startFailed': "Couldn't start looking on this phone. Type your server's address below.",
+    'find.notOnWifi': "Your phone isn't on Wi-Fi. Join your home Wi-Fi, then search again.",
+    'find.noneFound': "We couldn't find a Nightlight. You can search again or enter the address below.",
+    'found.count': { one: 'Found {n} Nightlight', other: 'Found {n} Nightlights' },
+    'found.saved': 'Already saved',
+    'found.connectLabel': 'Connect to {name} at {address}',
+    'found.note': 'Connects over your home network without encryption, at a different address from any https one you use, so you will be asked to sign in again.',
+    'found.noteNamed': 'Connects over your home network without encryption, not through that web address, so you will be asked to sign in again.',
+    'err.bridge': 'Native bridge unavailable - try reinstalling the app.',
+    'err.generic': 'Could not connect to that address.',
+  };
+  const t = (key, params) => {
+    if (window.NLWords) return NLWords.t(key, params);
+    let s = EN[key] ?? '';
+    if (typeof s === 'object') s = params && params.n === 1 ? s.one : s.other;
+    return s.replace(/\{(\w+)\}/g, (_, k) => (params && params[k] != null ? String(params[k]) : ''));
+  };
+  // A message from the phone's own code, in the phone's language when it is a known one; any other message as it came.
+  const nativeText = (message) => (window.NLWords ? NLWords.nativeText(message) : message);
+  if (window.NLWords) NLWords.apply(document);
+
   const input = document.getElementById('server');
   const button = document.getElementById('connect');
   const errorBox = document.getElementById('error');
@@ -291,25 +330,27 @@
   async function connect(url, expectId) {
     const p = plugin();
     if (!p) {
-      showError('Native bridge unavailable - try reinstalling the app.');
+      showError(t('err.bridge'));
       return false;
     }
     errorBox.style.display = 'none';
     button.disabled = true;
-    button.textContent = 'Connecting…';
+    button.textContent = t('setup.connecting');
     try {
       // save() validates the address actually hosts a Nightlight server before
       // persisting; restart() then rebuilds the bridge pointed at it. Saved-server
       // taps go through the same validation, so a dead saved server errors here
       // instead of restarting into the can't-reach page.
       await p.save(expectId ? { url, expectId } : { url });
-      button.textContent = 'Connected';
+      button.textContent = t('setup.connected');
       await p.restart();
       return true;
     } catch (err) {
-      showError(err?.message || 'Could not connect to that address.');
+      // The phone's own rejection sentences are English (a contract with the web app, which reads some by their words), so
+      // a KNOWN one is shown in the phone's language here; an unknown one is shown as it came, as plain text.
+      showError(err?.message ? nativeText(err.message) : t('err.generic'));
       button.disabled = false;
-      button.textContent = 'Connect';
+      button.textContent = t('setup.connect');
       // A disabled button loses focus; give it back so the D-pad is not left on nothing.
       tvFocus(button);
       return false;
@@ -356,7 +397,7 @@
         const forget = document.createElement('button');
         forget.className = 'forget';
         forget.textContent = '✕';
-        forget.setAttribute('aria-label', 'Forget ' + url);
+        forget.setAttribute('aria-label', t('saved.forget', { url }));
         forget.addEventListener('click', async () => {
           await p.forget({ url });
           renderSaved();
@@ -393,21 +434,17 @@
   // Native sends exactly http://<IPv4>:<port>. Anything else is not shown (belt and braces: the text is set with
   // textContent, never as HTML).
   const FOUND_URL_SHAPE = /^http:\/\/\d{1,3}(\.\d{1,3}){3}:\d{1,5}$/;
-  // One calm sentence (code review of #20): what http means here, and that this is a different web address from
-  // any https one the person already uses, so the server will ask them to sign in again (with their second step,
-  // if they use one).
-  const NOTE_HTTP = 'Connects over your home network without encryption, at a different address from any https ' +
-    'one you use, so you will be asked to sign in again.';
+  // The card's note (words.js, found.note) is one calm sentence (code review of #20): what http means here, and that this
+  // is a different web address from any https one the person already uses, so the server will ask them to sign in again
+  // (with their second step, if they use one).
   // The friendly address a server may offer (its own https domain, #1237 follow-up). Native has already validated it, so
   // this is a second, simpler check on the way in (belt and braces, as above): an https origin on a dotted lower-case
   // name, optional port, 255 characters at most. It is DISPLAY ONLY: the card shows its host in place of the IP address
   // ("not everyone knows what an IP address is"), and Connect still goes to e.url, the address native probed. Nothing here
   // may ever connect to, save or link to it: it comes from an unauthenticated reply on the local network.
   const FOUND_ADDRESS_SHAPE = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/;
-  // The note changes with it, because "without encryption" next to a name that looks like an https address would read as a
-  // contradiction: say plainly that the connection does not go through that name.
-  const NOTE_HTTP_NAMED = 'Connects over your home network without encryption, not through that web address, so you ' +
-    'will be asked to sign in again.';
+  // The note changes with it (found.noteNamed), because "without encryption" next to a name that looks like an https address
+  // would read as a contradiction: say plainly that the connection does not go through that name.
 
   let savedUrls = new Set();
   const found = new Map(); // id -> { card, button, savedTag, url }
@@ -420,7 +457,8 @@
   let discoveryStatus = '';
 
   function showDiscoveryDetails() {
-    // Native provides counts and codes only; textContent keeps even an unexpected event plain text.
+    // Native provides counts and codes only; textContent keeps even an unexpected event plain text. The line stays English
+    // on purpose: it is what a person copies to someone who helps them, and the codes after it are not words.
     findDetails.textContent = discoveryStatus ? 'Details for support: ' + discoveryStatus : '';
     findDetails.hidden = !discoveryStatus || found.size > 0;
   }
@@ -439,8 +477,8 @@
   }
 
   function countText() {
-    const n = found.size;
-    return n === 1 ? 'Found 1 Nightlight' : 'Found ' + n + ' Nightlights';
+    // A count, so a plural (words.js picks one/other by the language's own rules).
+    return t('found.count', { n: found.size });
   }
 
   function markSavedCards() {
@@ -474,16 +512,16 @@
     // ellipsis after it.
     meta.textContent = address + (fingerprint ? ' · ID ' + fingerprint + '…' : '');
     const savedTag = document.createElement('span');
-    savedTag.textContent = ' · Already saved';
+    savedTag.textContent = ' · ' + t('found.saved');
     savedTag.hidden = !savedUrls.has(e.url);
     meta.append(savedTag);
     const note = document.createElement('p');
     note.className = 'found-note';
-    note.textContent = friendly ? NOTE_HTTP_NAMED : NOTE_HTTP;
+    note.textContent = friendly ? t('found.noteNamed') : t('found.note');
     const connectButton = document.createElement('button');
     connectButton.type = 'button';
-    connectButton.textContent = 'Connect';
-    connectButton.setAttribute('aria-label', 'Connect to ' + name + ' at ' + address);
+    connectButton.textContent = t('setup.connect');
+    connectButton.setAttribute('aria-label', t('found.connectLabel', { name, address }));
     connectButton.addEventListener('click', () => connectFound(e.url, e.id));
     card.append(title, meta, note, connectButton);
     foundList.append(card);
@@ -504,7 +542,7 @@
     found.delete(id);
     if (found.size > 0) setStatus(countText());
     else {
-      setStatus(looking ? 'Looking on your Wi-Fi…' : '');
+      setStatus(looking ? t('find.looking') : '');
       if (!findHelp.hidden || !looking) showDiscoveryDetails();
     }
   }
@@ -549,8 +587,9 @@
     await stopLooking();
     findHelp.hidden = false;
     showDiscoveryDetails();
-    showStopped(typeof message === 'string' && message ? message :
-      "Couldn't start looking on this phone. Type your server's address below.");
+    // `message` comes from the phone's own code (iOS sends one; Android sends none): a known sentence is shown in the
+    // phone's language, any other as it came.
+    showStopped(typeof message === 'string' && message ? nativeText(message) : t('find.startFailed'));
   }
 
   async function startLooking() {
@@ -592,30 +631,30 @@
       if (!result || result.started !== true) {
         await stopLooking();
         if (result && result.onWifi === false) {
-          showStopped("Your phone isn't on Wi-Fi. Join your home Wi-Fi, then search again.");
+          showStopped(t('find.notOnWifi'));
         } else {
           findSection.hidden = true;
         }
         return;
       }
       looking = true;
-      setStatus('Looking on your Wi-Fi…');
+      setStatus(t('find.looking'));
       helpTimer = setTimeout(() => {
         if (thisRun !== run || found.size > 0) return;
         findHelp.hidden = false;
         searchAgain.hidden = false;
-        setStatus('Still looking…');
+        setStatus(t('find.stillLooking'));
         showDiscoveryDetails();
       }, HELP_AFTER_MS);
       stopTimer = setTimeout(async () => {
         if (thisRun !== run) return;
         await stopLooking();
         if (found.size > 0) {
-          showStopped(countText() + '. Stopped looking.');
+          showStopped(t('find.stoppedWithCount', { count: countText() }));
         } else {
           findHelp.hidden = false;
           showDiscoveryDetails();
-          showStopped("We couldn't find a Nightlight. You can search again or enter the address below.");
+          showStopped(t('find.noneFound'));
         }
       }, STOP_AFTER_MS);
     } catch {
@@ -636,7 +675,7 @@
   // app goes to the background and when any page starts loading; this is the first line.)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && (looking || handles.length > 0)) {
-      stopLooking().then(() => showStopped(found.size > 0 ? countText() + '. Stopped looking.' : 'Stopped looking.'));
+      stopLooking().then(() => showStopped(found.size > 0 ? t('find.stoppedWithCount', { count: countText() }) : t('find.stopped')));
     }
   });
   window.addEventListener('pagehide', () => { stopLooking(); });
