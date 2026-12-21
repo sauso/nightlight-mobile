@@ -1,0 +1,22 @@
+/*
+ Localizable.strings (English): the words of the iPhone's own prompts (translations phase 8c, #1282).
+ Must equal NativeWords.englishWords (ios/App/App/NativeWords.swift) word for word: ios/Tests/NativeWordsTests.swift checks it.
+ %1$@, %2$@ ... are the values the app fills in; every language keeps every one of them (the tests check that too).
+ How to add a language: docs/platforms.md, "Adding a language".
+*/
+
+/* The "Use this secure address?" alert. %1$@ = the address the app has saved, %2$@ = the offered secure address, in full. */
+"secure_prompt_title" = "Use this secure address?";
+"secure_prompt_use_it" = "Use it";
+"secure_prompt_dont_use_it" = "Don't use it";
+"secure_prompt_body_tailscale" = "Your server at %1$@ offered this secure address:\n\n%2$@\n\nOnly use it if you just turned on the secure address in your server's Settings → Remote Access and this name matches.";
+"secure_prompt_body_custom" = "Your server at %1$@ offered this secure address:\n\n%2$@\n\nThis is your own address for this server. Continue only if you set up this address yourself.";
+
+/* The "Your server has a new address" alert. %1$@ = saved address, %2$@ = new address, %3$@ = the server's name,
+   %4$@ = its short code, %5$@ = the name warning below (or nothing). */
+"moved_prompt_title" = "Your server has a new address";
+"moved_prompt_not_now" = "Not now";
+"moved_prompt_use_new_address" = "Use new address";
+"moved_prompt_body" = "Nightlight found it again on your Wi-Fi.\nSaved address: %1$@\nNew address: %2$@\nName: %3$@\nCode: %4$@%5$@\nOnly use it if you recognise this address (check your server or router).";
+/* %1$@ = the name the app saved for this server. */
+"moved_prompt_name_differs" = "The name is different from the one you saved (\"%1$@\").";

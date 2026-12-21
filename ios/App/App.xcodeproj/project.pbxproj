@@ -28,6 +28,9 @@
 		BB22BB22BB22BB22BB22C302 /* ServerDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB22BB22BB22BB22BB22C301 /* ServerDiscovery.swift */; };
 		CC33CC33CC33CC33CC33D402 /* MovedServerRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC33CC33CC33CC33CC33D401 /* MovedServerRules.swift */; };
 		CC33CC33CC33CC33CC33D502 /* MovedServerCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC33CC33CC33CC33CC33D501 /* MovedServerCheck.swift */; };
+		DD44DD44DD44DD44DD44E102 /* NativeWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD44DD44DD44DD44DD44E101 /* NativeWords.swift */; };
+		DD44DD44DD44DD44DD44E202 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = DD44DD44DD44DD44DD44E201 /* Localizable.strings */; };
+		DD44DD44DD44DD44DD44E302 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = DD44DD44DD44DD44DD44E301 /* InfoPlist.strings */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
@@ -56,6 +59,11 @@
 		BB22BB22BB22BB22BB22C301 /* ServerDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerDiscovery.swift; sourceTree = "<group>"; };
 		CC33CC33CC33CC33CC33D401 /* MovedServerRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovedServerRules.swift; sourceTree = "<group>"; };
 		CC33CC33CC33CC33CC33D501 /* MovedServerCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovedServerCheck.swift; sourceTree = "<group>"; };
+		DD44DD44DD44DD44DD44E101 /* NativeWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeWords.swift; sourceTree = "<group>"; };
+		DD44DD44DD44DD44DD44E203 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		DD44DD44DD44DD44DD44E204 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
+		DD44DD44DD44DD44DD44E303 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		DD44DD44DD44DD44DD44E304 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		504EC30C1FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		504EC30E1FED79650016851F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
@@ -115,10 +123,13 @@
 				BB22BB22BB22BB22BB22C301 /* ServerDiscovery.swift */,
 				CC33CC33CC33CC33CC33D401 /* MovedServerRules.swift */,
 				CC33CC33CC33CC33CC33D501 /* MovedServerCheck.swift */,
+				DD44DD44DD44DD44DD44E101 /* NativeWords.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
+				DD44DD44DD44DD44DD44E201 /* Localizable.strings */,
+				DD44DD44DD44DD44DD44E301 /* InfoPlist.strings */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
 			);
@@ -170,6 +181,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				fr,
 				Base,
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
@@ -196,6 +208,8 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				DD44DD44DD44DD44DD44E202 /* Localizable.strings in Resources */,
+				DD44DD44DD44DD44DD44E302 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -224,6 +238,7 @@
 				BB22BB22BB22BB22BB22C302 /* ServerDiscovery.swift in Sources */,
 				CC33CC33CC33CC33CC33D402 /* MovedServerRules.swift in Sources */,
 				CC33CC33CC33CC33CC33D502 /* MovedServerCheck.swift in Sources */,
+				DD44DD44DD44DD44DD44E102 /* NativeWords.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -244,6 +259,24 @@
 				504EC3111FED79650016851F /* Base */,
 			);
 			name = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+		DD44DD44DD44DD44DD44E201 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				DD44DD44DD44DD44DD44E203 /* en */,
+				DD44DD44DD44DD44DD44E204 /* fr */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		DD44DD44DD44DD44DD44E301 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				DD44DD44DD44DD44DD44E303 /* en */,
+				DD44DD44DD44DD44DD44E304 /* fr */,
+			);
+			name = InfoPlist.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */

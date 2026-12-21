@@ -87,7 +87,9 @@ class BackgroundAudioPlugin : Plugin() {
     }
 
     private fun startService(call: PluginCall) {
-        val label = call.getString("label") ?: "camera"
+        // No label from the web app stays null: AudioService then shows the camera word in the phone's language
+        // (NativeWords.labelOrDefault), where this used to send the English "camera".
+        val label: String? = call.getString("label")
         val intent = Intent(context, AudioService::class.java).apply {
             action = AudioService.ACTION_START
             putExtra(AudioService.EXTRA_LABEL, label)

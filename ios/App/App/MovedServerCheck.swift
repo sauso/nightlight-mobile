@@ -202,9 +202,9 @@ final class MovedServerCheck {
                 AddressPrompt.shared.finish(reservation.serial, .notAnswered, dismissAlert: false)
                 return
             }
-            AddressPrompt.shared.present(reservation.serial, title: MovedServerRules.title, message: message,
-                                         declineButton: MovedServerRules.notNowButton,
-                                         acceptButton: MovedServerRules.useNewAddressButton)
+            // The phone's language (NativeWords; English when it has no Localizable.strings), the same provider as the
+            // message above (both defaults). The alert's words come whole, by name, from MovedServerRules.alertWords.
+            AddressPrompt.shared.present(reservation.serial, message: message, text: MovedServerRules.alertWords())
         }
     }
 
