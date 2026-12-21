@@ -20,6 +20,7 @@ runKeychainLogicTests()
 runRoamRulesTests()
 runMovedServerRulesTests()
 runPromptGateTests()
+runNativeEnglishFrozenTests()
 
 say("")
 if testRun.checks == 0 {
