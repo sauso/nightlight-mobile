@@ -1,9 +1,7 @@
 package com.sauso.nightlight
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * The English the native prompts and the listening notification show, pinned WHOLE before translations phase 8c (#1282)
@@ -78,37 +76,23 @@ class NativeEnglishFrozenTest {
         )
     }
 
-    // Unit tests run with the module (android/app) as the working directory; Gradle from the repo root has been seen to differ
-    // (the same lookup as BackupRulesTest).
-    private fun source(name: String): String {
-        val relative = "src/main/java/com/sauso/nightlight/$name"
-        val here = File(relative)
-        val file = if (here.exists()) here else File("android/app/$relative")
-        assertTrue("missing: $relative", file.exists())
-        return file.readText()
-    }
-
     /**
-     * AudioService builds the notification inside the service, which a JVM test cannot start, so today's words are pinned as the
-     * literals in its source. A source pin is the last resort (workspace rule): phase 8c replaces this with a behavioural test of
-     * the pure builders the words move into.
+     * The words AudioService used to hold as literals ("Listening to $currentLabel", "Paused - $currentLabel", "Pause",
+     * "Resume", "Stop", the channel's "Background listening" and its description, and the "camera" fallback that
+     * BackgroundAudioPlugin and AudioService both used), now built by the pure NativeWords builders AudioService calls. Before
+     * phase 8c this test read them from AudioService.kt's source, the only place they existed; the values are unchanged.
      */
     @Test
-    fun `the listening notification's English, as AudioService has it today`() {
-        val service = source("AudioService.kt")
-        for (literal in listOf(
-            "\"Listening to \$currentLabel\"",
-            "\"Paused - \$currentLabel\"",
-            "\"Resume\"",
-            "\"Pause\"",
-            "\"Stop\"",
-            "\"Background listening\"",
-            "\"Shown while Nightlight keeps listening with the screen off\"",
-            "?: \"camera\"",
-        )) {
-            assertTrue("AudioService.kt no longer has $literal", service.contains(literal))
-        }
-        // The plugin's own fallback label, used when the web app sends none.
-        assertTrue(source("BackgroundAudioPlugin.kt").contains("call.getString(\"label\") ?: \"camera\""))
+    fun `the listening notification's English`() {
+        assertEquals("Listening to Hall camera", NativeWords.listeningText(false, "Hall camera"))
+        assertEquals("Paused - Hall camera", NativeWords.listeningText(true, "Hall camera"))
+        assertEquals("Pause", NativeWords.toggleActionLabel(false))
+        assertEquals("Resume", NativeWords.toggleActionLabel(true))
+        assertEquals("Stop", NativeWords.stopActionLabel())
+        assertEquals("Background listening", NativeWords.channelName())
+        assertEquals("Shown while Nightlight keeps listening with the screen off", NativeWords.channelDescription())
+        assertEquals("camera", NativeWords.labelOrDefault(null))
+        assertEquals("Listening to camera", NativeWords.listeningText(false, NativeWords.labelOrDefault(null)))
+        assertEquals("the web app's label wins", "Hall camera", NativeWords.labelOrDefault("Hall camera"))
     }
 }

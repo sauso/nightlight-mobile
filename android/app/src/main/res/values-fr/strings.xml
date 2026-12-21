@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!--
+      French: a MACHINE DRAFT that no native reader has checked, so French is `partial` (translations phase 8c, #1282). Android
+      uses this file on a phone set to French (any region) and values/strings.xml, the English, for anything missing here. The
+      names, and the placeholders of each, must be exactly those of values/strings.xml (NativeWordsResourcesTest). The register is
+      the web app's ("vous", "adresse sécurisée", Paramètres → Accès à distance); the app's name stays "Nightlight". The
+      typographic apostrophe ’ needs no escape; a straight one would have to be written \'.
+    -->
+    <string name="secure_prompt_title">Utiliser cette adresse sécurisée ?</string>
+    <string name="secure_prompt_use_it">L’utiliser</string>
+    <string name="secure_prompt_dont_use_it">Ne pas l’utiliser</string>
+    <string name="secure_prompt_body_tailscale">Votre serveur à l’adresse %1$s propose cette adresse sécurisée :\n\n%2$s\n\nNe l’utilisez que si vous venez d’activer l’adresse sécurisée dans les Paramètres → Accès à distance de votre serveur et que le nom correspond à celui qui y est affiché.</string>
+    <string name="secure_prompt_body_custom">Votre serveur à l’adresse %1$s propose cette adresse sécurisée :\n\n%2$s\n\nIl s’agit de votre propre adresse pour ce serveur. Ne continuez que si vous avez configuré cette adresse vous-même.</string>
+
+    <string name="moved_prompt_title">Votre serveur a une nouvelle adresse</string>
+    <string name="moved_prompt_not_now">Plus tard</string>
+    <string name="moved_prompt_use_new_address">Utiliser la nouvelle adresse</string>
+    <string name="moved_prompt_body">Nightlight l’a retrouvé sur votre Wi-Fi.\n\nAncienne adresse : %1$s\nNouvelle adresse : %2$s\nNom : %3$s\nCode : %4$s%5$s\n\nNe l’utilisez que si vous reconnaissez cette adresse (vérifiez sur votre serveur ou votre routeur).</string>
+    <string name="moved_prompt_name_differs">Ce nom diffère de celui que vous aviez enregistré (« %1$s »).</string>
+
+    <string name="notification_listening">À l’écoute : %1$s</string>
+    <string name="notification_paused">En pause : %1$s</string>
+    <string name="notification_action_pause">Pause</string>
+    <string name="notification_action_resume">Reprendre</string>
+    <string name="notification_action_stop">Arrêter</string>
+    <string name="notification_channel_name">Écoute en arrière-plan</string>
+    <string name="notification_channel_description">Affichée pendant que Nightlight continue d’écouter, écran éteint</string>
+    <string name="notification_default_label">caméra</string>
+</resources>

@@ -1,7 +1,48 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Nightlight</string>
-    <string name="title_activity_main">Nightlight</string>
-    <string name="package_name">com.sauso.nightlight</string>
-    <string name="custom_url_scheme">com.sauso.nightlight</string>
+    <!-- The app's name and identifiers: the same in every language. -->
+    <string name="app_name" translatable="false">Nightlight</string>
+    <string name="title_activity_main" translatable="false">Nightlight</string>
+    <string name="package_name" translatable="false">com.sauso.nightlight</string>
+    <string name="custom_url_scheme" translatable="false">com.sauso.nightlight</string>
+
+    <!--
+      The words the app's native code shows a person (translations phase 8c, #1282): the secure-address prompt, the moved-server
+      prompt and the background-listening notification. This file is the ENGLISH, the default and the fallback: Android uses
+      values-fr/strings.xml on a phone set to French and this file on any other phone, and for any string a language leaves out.
+
+      Each name is a key of NativeWords.kt, which holds the same English for the JVM tests; NativeWordsResourcesTest fails if the
+      two differ by a character, if another language has other names or other placeholders, or if a prompt built from any
+      language loses the address, the host, the name or the name warning. Placeholders are positional (%1$s, %2$s, ...) so a
+      language can put them in any order. Android's escapes: \' for an apostrophe (or the typographic ’, which needs none),
+      \" for a double quote, \n for a line break.
+
+      NOT here, on purpose: the sentences a plugin rejects a call with (EndpointRules.refusal and the others). They stay English
+      in the code because the web app and the setup page recognise them by their words (see NativeWords.kt).
+    -->
+    <string name="secure_prompt_title">Use this secure address?</string>
+    <string name="secure_prompt_use_it">Use it</string>
+    <string name="secure_prompt_dont_use_it">Don\'t use it</string>
+    <!-- %1$s: the saved server's address the offer came from. %2$s: the FULL secure host, the one thing the person can compare. -->
+    <string name="secure_prompt_body_tailscale">Your server at %1$s offered this secure address:\n\n%2$s\n\nOnly use it if you have just turned on the secure address in your server\'s Settings → Remote Access and the name matches the one shown there.</string>
+    <string name="secure_prompt_body_custom">Your server at %1$s offered this secure address:\n\n%2$s\n\nThis is your own address for this server. Continue only if you set up this address yourself.</string>
+
+    <string name="moved_prompt_title">Your server has a new address</string>
+    <string name="moved_prompt_not_now">Not now</string>
+    <string name="moved_prompt_use_new_address">Use new address</string>
+    <!-- %1$s old address, %2$s new address, %3$s the server's name, %4$s its short code, %5$s the name warning below (or nothing). -->
+    <string name="moved_prompt_body">Nightlight found it again on your Wi-Fi.\n\nOld address: %1$s\nNew address: %2$s\nName: %3$s\nCode: %4$s%5$s\n\nOnly use it if you recognise this address (check your server or router).</string>
+    <!-- %1$s: the name saved on this phone, when the server now reports another one. -->
+    <string name="moved_prompt_name_differs">The name is different from the one you saved (\"%1$s\").</string>
+
+    <!-- %1$s: the camera's name as the web app sent it, or notification_default_label. -->
+    <string name="notification_listening">Listening to %1$s</string>
+    <string name="notification_paused">Paused - %1$s</string>
+    <string name="notification_action_pause">Pause</string>
+    <string name="notification_action_resume">Resume</string>
+    <string name="notification_action_stop">Stop</string>
+    <!-- How the phone's notification settings list the channel. -->
+    <string name="notification_channel_name">Background listening</string>
+    <string name="notification_channel_description">Shown while Nightlight keeps listening with the screen off</string>
+    <string name="notification_default_label">camera</string>
 </resources>

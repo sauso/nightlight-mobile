@@ -15,6 +15,8 @@ object MovedServerRules {
     const val SEARCH_BOUND_MS = 10_000L
     const val PROBE_TIMEOUT_MS = 2_000L
 
+    // The prompt's title and buttons in English. MovedServerCheck shows them in the phone's language (NativeWords); these are
+    // that table's English, and what a caller with no words gets.
     const val PROMPT_TITLE = "Your server has a new address"
     const val NOT_NOW_BUTTON = "Not now"
     const val USE_NEW_ADDRESS_BUTTON = "Use new address"
@@ -66,15 +68,22 @@ object MovedServerRules {
     /**
      * Plain text for a native alert. Names and the short code help someone recognise an address; neither proves
      * ownership, so the message asks them to compare the address with their server or router before accepting.
+     *
+     * [words] gives the templates in the phone's language (NativeWords; MovedServerCheck passes AndroidWords.of); the default
+     * is the English this prompt has always shown. Whether the name warning appears is decided HERE, in every language, and the
+     * line break before it is added here too; the language only words it. NativeWordsResourcesTest builds this message from
+     * each packaged language and fails unless it holds the new address, the old one, the offered name, the code and, for a
+     * changed name, the warning with the saved name. The fallback name is the app's name, which is not translated.
      */
-    fun promptMessage(oldUrl: String, newUrl: String, offeredName: String?, storedName: String?, fingerprint: String): String {
+    fun promptMessage(
+        oldUrl: String, newUrl: String, offeredName: String?, storedName: String?, fingerprint: String,
+        words: (String) -> String = NativeWords.english,
+    ): String {
         val name = offeredName?.takeIf { it.isNotEmpty() } ?: DiscoveryRules.DEFAULT_NAME
         val nameDifference = if (!storedName.isNullOrEmpty() && storedName != offeredName) {
-            "\nThe name is different from the one you saved (\"$storedName\")."
+            "\n" + NativeWords.fill(NativeWords.MOVED_NAME_DIFFERS, words, storedName)
         } else ""
-        return "Nightlight found it again on your Wi-Fi.\n\n" +
-            "Old address: $oldUrl\nNew address: $newUrl\nName: $name\nCode: $fingerprint" +
-            nameDifference + "\n\nOnly use it if you recognise this address (check your server or router)."
+        return NativeWords.fill(NativeWords.MOVED_BODY, words, oldUrl, newUrl, name, fingerprint, nameDifference)
     }
 
     sealed class MoveStep {

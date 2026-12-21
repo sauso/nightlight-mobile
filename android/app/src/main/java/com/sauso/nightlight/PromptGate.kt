@@ -110,16 +110,36 @@ class PromptGate {
          * The prompt's text: the saved server's own address the offer came from ([savedAddress]), the FULL secure host (never
          * shortened: the name is the one thing the person can compare), and when to accept. [candidate] has the one accepted
          * shape of a validated secure origin, so the host (and optional port) is everything after the scheme.
+         *
+         * [words] gives the template in the phone's language (NativeWords: the plugin passes AndroidWords.of); the default is the
+         * English this prompt has always shown. Every language's template must keep both places, the saved address (%1$s) and
+         * the host (%2$s): NativeWordsResourcesTest builds this prompt from each packaged language and fails if either is missing.
          */
-        fun promptBody(savedAddress: String, candidate: String): String =
-            "Your server at $savedAddress offered this secure address:\n\n" +
-                "${candidate.removePrefix("https://")}\n\n" +
-                if (EndpointRules.isCustomUrl(candidate))
-                    "This is your own address for this server. Continue only if you set up this address yourself."
-                else
-                    "Only use it if you have just turned on the secure address in your server's Settings → Remote Access " +
-                        "and the name matches the one shown there."
+        fun promptBody(savedAddress: String, candidate: String, words: (String) -> String = NativeWords.english): String =
+            NativeWords.fill(
+                if (EndpointRules.isCustomUrl(candidate)) NativeWords.SECURE_BODY_CUSTOM else NativeWords.SECURE_BODY_TAILSCALE,
+                words, savedAddress, candidate.removePrefix("https://"),
+            )
+
+        // The prompt's title and buttons in English (the phone's language comes through NativeWords; these are its English).
+        const val PROMPT_TITLE = "Use this secure address?"
+        const val USE_IT_BUTTON = "Use it"
+        const val DONT_USE_IT_BUTTON = "Don't use it"
+
+        /**
+         * What a tap on one of the dialog's two buttons means, by WHICH button it is: the positive one accepts, the negative one
+         * declines. Never by the button's words: they are translated (NativeWords), and a decision read from a label would change
+         * with the phone's language. SecureAddressPrompt binds each listener to its button through this, and both callers put the
+         * accepting words on the positive button (ServerConfigPlugin: "Use it"; MovedServerCheck: "Use new address").
+         */
+        fun outcomeOf(button: Button): Outcome = when (button) {
+            Button.POSITIVE -> Outcome.USE_IT
+            Button.NEGATIVE -> Outcome.DONT_USE_IT
+        }
     }
+
+    /** The dialog's two buttons, by position (AlertDialog's positive and negative button). */
+    enum class Button { POSITIVE, NEGATIVE }
 
     /** What [decide] says: show the prompt, refuse without asking (declined recently), or refuse because one is showing or was just shown. */
     enum class Decision { ASK, REJECT_QUIETLY, BUSY }
