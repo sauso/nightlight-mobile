@@ -40,6 +40,7 @@ You need a running [Nightlight server](https://github.com/sauso/nightlight#quick
 - **A found server opens at its `http://` home address.** That is a different address from an `https` one you may use away from home, so the app asks you to sign in again there. A Tailscale address shares your sign-in; your own domain does not.
 - **Only private home addresses are listed** (10.x.x.x, 172.16 to 172.31.x.x, 192.168.x.x). A network on another range, or an IPv6-only one, needs the typed address.
 - **On iPhone, the Local Network permission must be on**, or the search and typed home addresses won't work. [Details](docs/finding-your-server.md#look-for-my-nightlight-ios).
+- **The first screens follow your phone's language** (English, with a French machine draft); the Nightlight web app after them follows the app's own language setting, so the two can differ. [Details](docs/platforms.md#language).
 - **What is untested.** There is no automated test harness on a real phone, so the parts that need a device (push notifications above all, and Android TV on anything but one TV) are checked by installing each build. The docs say where.
 
 ## Documentation

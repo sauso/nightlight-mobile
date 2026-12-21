@@ -4,6 +4,7 @@ name: Unit tests
 # against a real local socket server, and the discovery bookkeeping). Runs on every PR into dev and every push to
 # dev. Needs no signing secrets: testDebugUnitTest builds nothing that is signed. There is no device or emulator
 # here, so nothing that needs Android itself (NsdManager, the WebView, the plugin bridge) is tested by this job.
+# It also runs the Node tests of the bundled web pages (tests/): their words and the English that must not change.
 on:
   pull_request:
     branches: [dev]
@@ -45,6 +46,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # The bundled setup/error pages' words (www/words.js, translations phase 8b, #1282) and the frozen English of those
+      # pages: plain `node:test`, no dependencies, a second or two. Before Gradle so a wrong word fails in seconds, not after
+      # the Android build. The quoted glob, not the bare directory: Node 22 treats `tests/` as a pattern, not a folder to walk.
+      - name: Run page tests (words, frozen English)
+        run: node --test "tests/*.test.mjs"
 
       # The Gradle project includes Capacitor's Android modules from node_modules and the generated
       # capacitor-cordova-android-plugins module, which only exist after a sync.

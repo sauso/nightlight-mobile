@@ -81,15 +81,23 @@
 <body>
   <div class="card">
     <img src="icon-192.png" alt="" class="app-icon" />
-    <h1>Can't reach your server</h1>
-    <p>Nightlight couldn't connect to your server. It may be offline, or this device may
+    <h1 data-i18n="error.title">Can't reach your server</h1>
+    <p data-i18n="error.body">Nightlight couldn't connect to your server. It may be offline, or this device may
        not have a connection to it right now.</p>
-    <button class="primary" id="retry">Try again</button>
-    <button class="secondary" id="change">Use a different server</button>
-    <p class="fallback-hint" id="fallback">If this keeps happening, fully close and reopen the app.</p>
+    <button class="primary" id="retry" data-i18n="error.retry">Try again</button>
+    <button class="secondary" id="change" data-i18n="error.change">Use a different server</button>
+    <p class="fallback-hint" id="fallback" data-i18n="error.fallback">If this keeps happening, fully close and reopen the app.</p>
   </div>
 
+<script src="words.js"></script>
 <script>
+  // Words (translations phase 8b, #1282): this page follows the PHONE's language (words.js), English by default. The
+  // markup carries its English plus a data-i18n key, so a page whose words.js failed to load still reads right; EN is the
+  // English of the one string this script builds, for the same case (tests/words.test.mjs holds it equal to words.js's).
+  const EN = { 'error.reconnecting': 'Reconnecting…' };
+  const t = (key) => (window.NLWords ? NLWords.t(key) : EN[key] ?? '');
+  if (window.NLWords) NLWords.apply(document);
+
   const plugin = () => window.Capacitor?.Plugins?.ServerConfig;
   const retryBtn = document.getElementById('retry');
   const changeBtn = document.getElementById('change');
@@ -109,7 +117,7 @@
   retryBtn.addEventListener('click', async () => {
     if (!requireBridge()) return;
     retryBtn.disabled = true;
-    retryBtn.textContent = 'Reconnecting…';
+    retryBtn.textContent = t('error.reconnecting');
     // Rebuilds the bridge against the still-saved address.
     await plugin().restart();
   });

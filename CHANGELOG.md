@@ -10,6 +10,9 @@ only as git history — 0.1.0 is the first tracked release, not the first releas
 
 ## [Unreleased]
 
+### Added
+- **The setup page and the "Can't reach your server" page now follow your phone's language (#1282, phase 8b).** These two pages ship inside the app and show before any server is known, so they use the phone's language list, not the app's. English is the default and the fallback, so an English phone sees exactly the words it saw before (a test holds the old English word for word). **French is a machine draft** that no native reader has checked, and `partial`: a phrase it lacks shows in English. Messages the phone's own code reports (for example "Couldn't reach a Nightlight server at that address") are recognised and shown in your language when they are one of the known eight; any other is shown as it came, in English, and the "Details for support" line stays English on purpose. **Not yet translated:** the prompts the phone itself shows (such as the secure-address question), which are the next step. The web app after these pages follows the app's own language setting, so a phone in English with the app in French shows one of each. New in the repo: `www/words.js` and the first tests (`npm test`, run in CI). Android and iOS; untried on a real phone, a TV remote or with a French-speaking reader.
+
 ## [0.12.2] - 2026-12-18
 
 ### Changed
