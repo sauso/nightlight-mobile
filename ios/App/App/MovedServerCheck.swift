@@ -202,9 +202,12 @@ final class MovedServerCheck {
                 AddressPrompt.shared.finish(reservation.serial, .notAnswered, dismissAlert: false)
                 return
             }
-            AddressPrompt.shared.present(reservation.serial, title: MovedServerRules.title, message: message,
-                                         declineButton: MovedServerRules.notNowButton,
-                                         acceptButton: MovedServerRules.useNewAddressButton)
+            // The phone's language (NativeWords; English when it has no Localizable.strings). The message above was built
+            // with the same provider, promptMessage's default.
+            let words: NativeWords.Provider = NativeWords.localized
+            AddressPrompt.shared.present(reservation.serial, title: words(NativeWords.movedTitle), message: message,
+                                         declineButton: words(NativeWords.movedNotNow),
+                                         acceptButton: words(NativeWords.movedUseNewAddress))
         }
     }
 

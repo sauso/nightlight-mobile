@@ -524,16 +524,32 @@ enum PromptGate {
 
     /// The full host is the one thing the person can compare. A custom domain is absent from Settings, so its instruction
     /// differs from the Tailscale instruction. This is pure so the swiftc rules runner checks the wording UIKit shows.
-    static func promptBody(savedAddress: String, candidate: String) -> String {
+    /// `words` is the phone's language (NativeWords.localized, which is the English in the swiftc program); NativeWordsTests
+    /// passes each language's real Localizable.strings and checks the saved address and the FULL host are in every one.
+    static func promptBody(savedAddress: String, candidate: String, words: NativeWords.Provider = NativeWords.localized) -> String {
         let host = candidate.hasPrefix("https://") ? String(candidate.dropFirst("https://".count)) : candidate
-        let instruction: String
-        if EndpointRules.isCustomUrl(candidate) {
-            instruction = "This is your own address for this server. Continue only if you set up this address yourself."
-        } else {
-            // The wording this platform has always shown (kept byte-for-byte; Android's text differs slightly, on purpose).
-            instruction = "Only use it if you just turned on the secure address in your server's Settings \u{2192} Remote Access and this name matches."
+        // The English of both templates is the wording this platform has always shown (kept byte-for-byte; Android's text
+        // differs slightly, on purpose).
+        let key = EndpointRules.isCustomUrl(candidate) ? NativeWords.secureBodyCustom : NativeWords.secureBodyTailscale
+        return NativeWords.fill(key, words, savedAddress, host)
+    }
+
+    /// The two buttons of the "Use this secure address?" alert, by what they ARE, not by what they say.
+    enum Button {
+        case decline
+        case accept
+    }
+
+    /// The outcome of a tap on `button`. WHY its own rule: the alert's words now come from the phone's language, so nothing
+    /// may ever decide by a button's title (a French "L’utiliser" must accept exactly as "Use it" does). AddressPrompt's two
+    /// actions each pass their own Button; NativeWordsTests checks this with a French label set.
+    static func outcome(of button: Button) -> Outcome {
+        switch button {
+        case .decline:
+            return .declined
+        case .accept:
+            return .accepted
         }
-        return "Your server at \(savedAddress) offered this secure address:\n\n\(host)\n\n\(instruction)"
     }
 
     /// What to do with an offer that needs confirming.

@@ -22,19 +22,22 @@ What the app itself shows follows the **phone's** language:
 
 - the two pages that ship inside the app, the setup page (before any server is saved) and "Can't reach your server";
 - the questions the phone asks before it changes a saved server: **Use this secure address?** and **Your server has a new
-  address**, with their buttons;
+  address**, with their buttons, on Android and on the iPhone;
 - on Android, the background-listening notification: its text, its **Pause**, **Resume** and **Stop** buttons, and the
-  name and description the phone's notification settings show for it.
+  name and description the phone's notification settings show for it;
+- on the iPhone, the permission texts iOS shows when it asks for the microphone (two-way audio) and for the local network
+  (finding your server on Wi-Fi). The iPhone app shows no notification of its own.
 
 They have to: no server is known when the pages show, so there is no account whose language could be asked, and the
 new-address question can open before any page has loaded.
 
 - **English is the default and the fallback.** The pages use the first language in your phone's list that they have words
-  for (`fr-CA` and `fr_FR` count as French), and English when they have none. The prompts and the notification are chosen
-  by Android itself, from the phone's language, with the same result. A phrase missing from a language shows in English,
-  one phrase at a time.
+  for (`fr-CA` and `fr_FR` count as French), and English when they have none. The prompts, the notification and the
+  permission texts are chosen by Android or iOS itself, from the phone's language, with the same result. (iOS can also
+  give one app its own language in the app's entry in Settings; the prompts and permission texts follow that, and we have
+  not checked whether the two pages do.) A phrase missing from a language shows in English, one phrase at a time.
 - **French is a machine draft and `partial`.** No native reader has been through it, so expect some stiff or wrong
-  phrases and please report them. The iPhone's own prompts are still English.
+  phrases and please report them.
 - **The web app after them follows the app's own language** (the account's or the household's setting on the server),
   not the phone's. A phone in English with the app in French, or the reverse, shows one of each: French screens with an
   English prompt, say. That is a known limit.
@@ -60,4 +63,13 @@ new-address question can open before any page has loaded.
   (they may move within the sentence), and write an apostrophe as `\'` or the typographic `’`, a double quote as `\"`. The
   JVM unit tests (`NativeWordsResourcesTest`) check that the names and placeholders match English, that every string
   formats, and that both questions still show what they must (above).
+- **The iPhone's prompts and permission texts:** create `ios/App/App/<language>.lproj/` (for example `de.lproj`) with
+  copies of `en.lproj/Localizable.strings` and `en.lproj/InfoPlist.strings`, and translate the values. Keep every `%1$@`,
+  `%2$@` and so on, and write a double quote inside a value as `\"`. Then register the language in
+  `ios/App/App.xcodeproj/project.pbxproj`, by hand or by adding it in Xcode (Project → Info → Localizations): add it to
+  `knownRegions`, and add a file reference for each of the two new files to the `Localizable.strings` and
+  `InfoPlist.strings` variant groups (each needs its own unique 24-character hex id). A folder Xcode does not know about is
+  left out of the app without any build error, so the iOS rules tests (`ios/Tests/NativeWordsTests.swift`, run by the iOS
+  CI build) check the registration, as well as the keys, the placeholders and the two questions, and `plutil -lint`
+  checks each file can be read. Leave `Info.plist` in English: it is the fallback.
 

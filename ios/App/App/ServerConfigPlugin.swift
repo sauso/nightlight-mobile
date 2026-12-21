@@ -1187,8 +1187,6 @@ final class AddressPrompt {
         }
     }
 
-    static let title: String = "Use this secure address?"
-
     private let lock = NSLock()
     private var current: Pending? = nil
     // When a prompt was last SHOWN in this run (monotonic ms), for the 10-minute cooldown. Set when the alert is presented, not
@@ -1233,8 +1231,11 @@ final class AddressPrompt {
     /// Shows prompt `serial` from the app window's root view controller. Main thread. When it cannot be shown (cancelled
     /// already, no window or root controller, another screen already on top, the app not active), it ends as not answered:
     /// refused, the slot released, NO decline stored (fail closed, addendum review).
+    /// The secure-address alert, in the phone's language (NativeWords; English when the language has no Localizable.strings).
     func present(_ serial: Int, message: String) {
-        present(serial, title: AddressPrompt.title, message: message, declineButton: "Don't use it", acceptButton: "Use it")
+        let words: NativeWords.Provider = NativeWords.localized
+        present(serial, title: words(NativeWords.secureTitle), message: message,
+                declineButton: words(NativeWords.secureDontUseIt), acceptButton: words(NativeWords.secureUseIt))
     }
 
     func present(_ serial: Int, title: String, message: String, declineButton: String, acceptButton: String) {
@@ -1249,11 +1250,12 @@ final class AddressPrompt {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         // Both buttons are `.default`, with no `.cancel` one, on purpose: UIKit maps a `.cancel` action to the Escape key of an
         // iPad keyboard, and a decline is stored only for a real tap on "Don't use it" (addendum review). Unconfirmed on a device.
+        // Each action passes which button it IS (PromptGate.outcome(of:)), never its title: the titles are translated (8c).
         alert.addAction(UIAlertAction(title: declineButton, style: .default, handler: { (_: UIAlertAction) -> Void in
-            AddressPrompt.shared.finish(serial, .declined, dismissAlert: false)
+            AddressPrompt.shared.finish(serial, PromptGate.outcome(of: .decline), dismissAlert: false)
         }))
         alert.addAction(UIAlertAction(title: acceptButton, style: .default, handler: { (_: UIAlertAction) -> Void in
-            AddressPrompt.shared.finish(serial, .accepted, dismissAlert: false)
+            AddressPrompt.shared.finish(serial, PromptGate.outcome(of: .accept), dismissAlert: false)
         }))
         markShown(serial, alert: alert)
         host.present(alert, animated: true, completion: nil)

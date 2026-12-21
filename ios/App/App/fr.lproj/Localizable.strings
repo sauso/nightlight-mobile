@@ -1,0 +1,21 @@
+/*
+ Localizable.strings (French): a machine draft, not yet checked by a native reader (French is "partial", #1282).
+ Same keys and the same %1$@, %2$@ ... as en.lproj/Localizable.strings: ios/Tests/NativeWordsTests.swift checks both, and that
+ each prompt still shows the saved address, the full secure address, the name, the code and the name warning.
+*/
+
+/* The "Use this secure address?" alert. %1$@ = the address the app has saved, %2$@ = the offered secure address, in full. */
+"secure_prompt_title" = "Utiliser cette adresse sécurisée ?";
+"secure_prompt_use_it" = "L’utiliser";
+"secure_prompt_dont_use_it" = "Ne pas l’utiliser";
+"secure_prompt_body_tailscale" = "Votre serveur à l’adresse %1$@ propose cette adresse sécurisée :\n\n%2$@\n\nNe l’utilisez que si vous venez d’activer l’adresse sécurisée dans les Paramètres → Accès à distance de votre serveur et que ce nom correspond.";
+"secure_prompt_body_custom" = "Votre serveur à l’adresse %1$@ propose cette adresse sécurisée :\n\n%2$@\n\nIl s’agit de votre propre adresse pour ce serveur. Ne continuez que si vous avez configuré cette adresse vous-même.";
+
+/* The "Your server has a new address" alert. %1$@ = saved address, %2$@ = new address, %3$@ = the server's name,
+   %4$@ = its short code, %5$@ = the name warning below (or nothing). */
+"moved_prompt_title" = "Votre serveur a une nouvelle adresse";
+"moved_prompt_not_now" = "Plus tard";
+"moved_prompt_use_new_address" = "Utiliser la nouvelle adresse";
+"moved_prompt_body" = "Nightlight l’a retrouvé sur votre Wi-Fi.\nAdresse enregistrée : %1$@\nNouvelle adresse : %2$@\nNom : %3$@\nCode : %4$@%5$@\nNe l’utilisez que si vous reconnaissez cette adresse (vérifiez sur votre serveur ou votre routeur).";
+/* %1$@ = the name the app saved for this server. */
+"moved_prompt_name_differs" = "Ce nom diffère de celui que vous aviez enregistré (« %1$@ »).";

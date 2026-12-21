@@ -11,13 +11,6 @@ func repoPath(_ relative: String) -> String {
     return FileManager.default.currentDirectoryPath + "/" + relative
 }
 
-/// The text of a repo file, or nil with a failed check naming it (a missing file must fail, never skip).
-func repoText(_ relative: String, file: String = #file, line: Int = #line) -> String? {
-    let text = try? String(contentsOfFile: repoPath(relative), encoding: .utf8)
-    check(text != nil, "missing or unreadable: " + relative + " (the program must run from the repo root)", file: file, line: line)
-    return text
-}
-
 func runNativeEnglishFrozenTests() {
     let saved = "http://192.168.1.50:4000"
     let old = "http://192.168.1.50:4000"
@@ -56,13 +49,17 @@ func runNativeEnglishFrozenTests() {
                    + "Name: Nightlight\nCode: 4f1c2b9e\nOnly use it if you recognise this address (check your server or router).")
     }
 
-    // The alert itself (AddressPrompt, ServerConfigPlugin.swift) imports UIKit, which this program cannot compile, so today's
-    // title and buttons are pinned as the literals in its source. A source pin is the last resort (workspace rule): phase 8c
-    // replaces it with a check of the words through the rules.
-    test("frozen English: the secure-address alert's title and buttons, as ServerConfigPlugin.swift has them today") {
-        guard let plugin = repoText("ios/App/App/ServerConfigPlugin.swift") else { return }
-        check(plugin.contains("static let title: String = \"Use this secure address?\""), "the alert title changed")
-        check(plugin.contains("declineButton: \"Don't use it\", acceptButton: \"Use it\""), "the alert buttons changed")
+    // Before 8c the alert's title and buttons were literals in AddressPrompt (ServerConfigPlugin.swift, UIKit, which this
+    // program cannot compile), pinned here by reading that source. 8c moved them into NativeWords, which this program does
+    // compile, so they are now checked as the words themselves, through the provider the alerts use.
+    test("frozen English: both alerts' titles and buttons") {
+        let words: NativeWords.Provider = NativeWords.localized
+        checkEqual(words(NativeWords.secureTitle), "Use this secure address?")
+        checkEqual(words(NativeWords.secureDontUseIt), "Don't use it")
+        checkEqual(words(NativeWords.secureUseIt), "Use it")
+        checkEqual(words(NativeWords.movedTitle), "Your server has a new address")
+        checkEqual(words(NativeWords.movedNotNow), "Not now")
+        checkEqual(words(NativeWords.movedUseNewAddress), "Use new address")
     }
 
     test("frozen English: the permission texts iOS shows from Info.plist") {
