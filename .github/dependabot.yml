@@ -48,3 +48,7 @@ updates:
       # WHY: AGP 9 needs Gradle 9 and a build migration; planned, not a bump. Patch and minor still come through.
       - dependency-name: "com.android.tools.build:gradle"
         update-types: ["version-update:semver-major"]
+      # WHY: the same migration from the other side. Gradle 9.6 removed an internal API that the 8.x build plugin uses,
+      # so a wrapper-only bump to 9.9 cannot build (seen 2026-12, PR #80). It moves with the Capacitor 9 upgrade.
+      - dependency-name: "gradle-wrapper"
+        update-types: ["version-update:semver-major"]

@@ -15,6 +15,8 @@ enum MovedServerRules {
     static let DECLINE_LIFETIME_MS: Int64 = 7 * 24 * 60 * 60_000
     static let MAX_DECLINES: Int = 8
 
+    // The English of the alert's title and buttons (NativeWords.englishWords takes them from here). The alert itself shows the
+    // phone's language: MovedServerCheck passes NativeWords.localized of movedTitle, movedNotNow and movedUseNewAddress.
     static let title = "Your server has a new address"
     static let notNowButton = "Not now"
     static let useNewAddressButton = "Use new address"
@@ -62,20 +64,23 @@ enum MovedServerRules {
 
     /// Names and the short code are public display hints, not proof. The platform presents this as plain text; a rename
     /// does not block a move, but it is called out so the person can decide whether the address looks familiar.
-    static func promptMessage(oldUrl: String, newUrl: String, offeredName: String?, storedName: String?, fingerprint: String) -> String {
+    /// `words` is the phone's language (NativeWords.localized, the English in the swiftc program); NativeWordsTests builds this
+    /// from every language's Localizable.strings and checks both addresses, the name, the code and the warning are in each.
+    static func promptMessage(oldUrl: String, newUrl: String, offeredName: String?, storedName: String?, fingerprint: String,
+                              words: NativeWords.Provider = NativeWords.localized) -> String {
         let name = offeredName.flatMap { $0.isEmpty ? nil : $0 } ?? DiscoveryRules.DEFAULT_NAME
-        var lines = [
-            "Nightlight found it again on your Wi-Fi.",
-            "Saved address: \(oldUrl)",
-            "New address: \(newUrl)",
-            "Name: \(name)",
-            "Code: \(fingerprint)"
-        ]
+        var nameDifference = ""
         if let storedName = storedName, !storedName.isEmpty, storedName != offeredName {
-            lines.append("The name is different from the one you saved (\"\(storedName)\").")
+            nameDifference = "\n" + NativeWords.fill(NativeWords.movedNameDiffers, words, storedName)
         }
-        lines.append("Only use it if you recognise this address (check your server or router).")
-        return lines.joined(separator: "\n")
+        return NativeWords.fill(NativeWords.movedBody, words, oldUrl, newUrl, name, fingerprint, nameDifference)
+    }
+
+    /// This alert's title and its accept ("Use new address") and decline ("Not now") words, by name (see AlertWords for why).
+    /// MovedServerCheck hands the result to AddressPrompt whole; NativeWordsTests pins both words per language.
+    static func alertWords(words: NativeWords.Provider = NativeWords.localized) -> AlertWords {
+        return AlertWords(title: words(NativeWords.movedTitle), accept: words(NativeWords.movedUseNewAddress),
+                          decline: words(NativeWords.movedNotNow))
     }
 
     enum MoveStep: Equatable {

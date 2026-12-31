@@ -7,8 +7,9 @@ import android.os.Looper
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The native confirmation dialog for a secure address or a moved server. The original secure-address caller keeps
- * its exact title, body and buttons through the defaults below; MovedServerCheck supplies its own plain text.
+ * The native confirmation dialog for a secure address or a moved server. Both callers pass the title, body and buttons in the
+ * phone's language (NativeWords, through AndroidWords.of; translations phase 8c, #1282); the defaults below are the English, for
+ * a caller that has none. What a tap means is decided by WHICH button was tapped (PromptGate.outcomeOf), never by its words.
  *
  * It is NOT cancelable (as on the iPhone, whose buttons carry no cancel style): the back key and a tap outside do nothing, so
  * neither can count as an explicit "Don't use it". [onShown] runs once it is on screen (the gate's cooldown starts then).
@@ -31,9 +32,10 @@ internal class SecureAddressPrompt(
 ) {
 
     companion object {
-        const val TITLE = "Use this secure address?"
-        const val USE_IT = "Use it"
-        const val DONT_USE_IT = "Don't use it"
+        // The English, kept in PromptGate (pure, so NativeWords and the JVM tests can name it without loading this class).
+        const val TITLE = PromptGate.PROMPT_TITLE
+        const val USE_IT = PromptGate.USE_IT_BUTTON
+        const val DONT_USE_IT = PromptGate.DONT_USE_IT_BUTTON
     }
 
     private val done = AtomicBoolean(false)
@@ -43,10 +45,14 @@ internal class SecureAddressPrompt(
     // The dialog on screen. Main thread only.
     private var dialog: AlertDialog? = null
 
-    /** Shows the prompt on [activity], on the main thread. No activity, or one that is going away, ends it as NO_WINDOW. */
+    /**
+     * Shows the prompt on [activity], on the main thread. No activity, or one that is going away, ends it as NO_WINDOW. [alert]
+     * comes whole from the prompt's rule (PromptGate.alertWords or MovedServerRules.alertWords), never as loose strings, so no
+     * caller can put the declining words on the accepting button (8c review).
+     */
     fun show(
         activity: Activity?, message: String,
-        title: String = TITLE, positiveLabel: String = USE_IT, negativeLabel: String = DONT_USE_IT,
+        alert: AlertWords = PromptGate.alertWords(),
         requireResumed: Boolean = false,
     ) {
         main.post {
@@ -59,10 +65,16 @@ internal class SecureAddressPrompt(
             }
             try {
                 val d = AlertDialog.Builder(activity)
-                    .setTitle(title)
+                    .setTitle(alert.title)
                     .setMessage(message)
-                    .setPositiveButton(positiveLabel) { _, _ -> finish(PromptGate.Outcome.USE_IT) }
-                    .setNegativeButton(negativeLabel) { _, _ -> finish(PromptGate.Outcome.DONT_USE_IT) }
+                    // Each button's words AND its listener come from the same Button (AlertWords.label, PromptGate.outcomeOf), both
+                    // pure and tested; the label is only shown (it is translated, so it must decide nothing).
+                    .setPositiveButton(alert.label(PromptGate.Button.POSITIVE)) { _, _ ->
+                        finish(PromptGate.outcomeOf(PromptGate.Button.POSITIVE))
+                    }
+                    .setNegativeButton(alert.label(PromptGate.Button.NEGATIVE)) { _, _ ->
+                        finish(PromptGate.outcomeOf(PromptGate.Button.NEGATIVE))
+                    }
                     .setCancelable(false)
                     .setOnDismissListener { finish(PromptGate.Outcome.DISMISSED) }
                     .create()

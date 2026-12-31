@@ -578,7 +578,10 @@ class ServerConfigPlugin : Plugin() {
         }
         try {
             pendingPrompt = prompt
-            prompt.show(activity, PromptGate.promptBody(primary, url))
+            // In the phone's language (AndroidWords; translations phase 8c). Only the words change: the outcome comes from which
+            // button is tapped (PromptGate.outcomeOf), and the refusal sentences below stay English (EndpointRules.refusal).
+            val words = AndroidWords.of(context)
+            prompt.show(activity, PromptGate.promptBody(primary, url, words), alert = PromptGate.alertWords(words))
         } catch (e: Exception) {
             // Never leave the slot held or the web app waiting: refused, nothing stored.
             prompt.finish(PromptGate.Outcome.FAILED)

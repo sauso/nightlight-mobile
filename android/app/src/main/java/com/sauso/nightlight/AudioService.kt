@@ -26,6 +26,10 @@ import androidx.core.app.NotificationCompat
  * The notification carries Pause/Resume + Stop actions. Pause/Resume doesn't touch
  * this service's locks - it tells the web side (via BackgroundAudioPlugin) to mute /
  * unmute the stream audio, so resuming is instant and the connection never drops.
+ *
+ * Its words (the text, the buttons, the channel's name and description) are in the phone's language: built by the pure
+ * NativeWords builders from the app's string resources (AndroidWords; translations phase 8c, #1282). The camera label comes
+ * from the web app as it sent it.
  */
 class AudioService : Service() {
 
@@ -48,7 +52,8 @@ class AudioService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var isPaused = false
-    private var currentLabel = "camera"
+    // The label the web app sent with START; null when it sent none, which shows the camera word in the phone's language.
+    private var currentLabel: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -71,7 +76,7 @@ class AudioService : Service() {
             else -> {
                 // START (also re-sent when cameras join/leave to refresh the label).
                 // Don't reset isPaused here - a label refresh shouldn't un-pause.
-                currentLabel = intent?.getStringExtra(EXTRA_LABEL) ?: "camera"
+                currentLabel = intent?.getStringExtra(EXTRA_LABEL)
                 startForegroundNotification()
                 acquireLocks()
             }
@@ -82,7 +87,9 @@ class AudioService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        createChannel()
+        // Read at every post, so a phone switched to another language shows it from the next label refresh or Pause/Resume.
+        val words = AndroidWords.of(this)
+        createChannel(words)
 
         // Tapping the notification body brings the app back to the front.
         val openIntent = PendingIntent.getActivity(
@@ -97,9 +104,10 @@ class AudioService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // One button that toggles: shows "Pause" while playing, "Resume" while paused.
+        // One button that toggles: shows "Pause" while playing, "Resume" while paused. The ACTION decides what a tap does;
+        // the label is only its words.
         val toggleAction = if (isPaused) ACTION_PLAY else ACTION_PAUSE
-        val toggleLabel = if (isPaused) "Resume" else "Pause"
+        val toggleLabel = NativeWords.toggleActionLabel(isPaused, words)
         val toggleIntent = PendingIntent.getService(
             this, 2,
             Intent(this, AudioService::class.java).setAction(toggleAction),
@@ -107,14 +115,14 @@ class AudioService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Nightlight")
-            .setContentText(if (isPaused) "Paused - $currentLabel" else "Listening to $currentLabel")
+            .setContentTitle("Nightlight") // The app's name: not translated.
+            .setContentText(NativeWords.listeningText(isPaused, NativeWords.labelOrDefault(currentLabel, words), words))
             .setSmallIcon(R.drawable.ic_stat_nightlight)
             .setContentIntent(openIntent)
             .setOngoing(true)
             .setSilent(true)
             .addAction(0, toggleLabel, toggleIntent)
-            .addAction(0, "Stop", stopIntent)
+            .addAction(0, NativeWords.stopActionLabel(words), stopIntent)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
@@ -136,15 +144,17 @@ class AudioService : Service() {
         }
     }
 
-    private fun createChannel() {
+    // Called before every post. Creating a channel that already exists only updates its name and description (Android keeps
+    // the importance the person chose), so the channel's words follow the phone's language too.
+    private fun createChannel(words: (String) -> String) {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Background listening",
+            NativeWords.channelName(words),
             // LOW = no sound, no heads-up popup; just quietly present in the shade.
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Shown while Nightlight keeps listening with the screen off"
+            description = NativeWords.channelDescription(words)
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)

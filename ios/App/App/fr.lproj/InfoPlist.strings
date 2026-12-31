@@ -1,0 +1,7 @@
+/*
+ InfoPlist.strings (French): the permission texts iOS shows from Info.plist. A machine draft, not yet checked by a native
+ reader (French is "partial", #1282). Same keys as en.lproj/InfoPlist.strings (ios/Tests/NativeWordsTests.swift checks it).
+*/
+
+"NSMicrophoneUsageDescription" = "Nightlight utilise le microphone pour l’audio bidirectionnel — maintenez appuyé pour parler dans le haut-parleur d’une caméra.";
+"NSLocalNetworkUsageDescription" = "Nightlight cherche votre serveur sur votre Wi-Fi, pour que vous n’ayez pas à saisir son adresse.";

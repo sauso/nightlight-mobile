@@ -1,0 +1,9 @@
+/*
+ InfoPlist.strings (English): the permission texts iOS shows from Info.plist, in English (translations phase 8c, #1282).
+ iOS reads this file itself on a phone set to English; Info.plist keeps the same English as its own values, the fallback for any
+ language with no InfoPlist.strings. ios/Tests/NativeWordsTests.swift checks the two are equal, and that every
+ NS...UsageDescription key of Info.plist is in every language's InfoPlist.strings.
+*/
+
+"NSMicrophoneUsageDescription" = "Nightlight uses the microphone for two-way audio — hold to talk through a camera's speaker.";
+"NSLocalNetworkUsageDescription" = "Nightlight looks for your server on your Wi-Fi, so you do not have to type its address.";

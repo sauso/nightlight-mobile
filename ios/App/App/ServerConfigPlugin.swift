@@ -1187,8 +1187,6 @@ final class AddressPrompt {
         }
     }
 
-    static let title: String = "Use this secure address?"
-
     private let lock = NSLock()
     private var current: Pending? = nil
     // When a prompt was last SHOWN in this run (monotonic ms), for the 10-minute cooldown. Set when the alert is presented, not
@@ -1233,11 +1231,14 @@ final class AddressPrompt {
     /// Shows prompt `serial` from the app window's root view controller. Main thread. When it cannot be shown (cancelled
     /// already, no window or root controller, another screen already on top, the app not active), it ends as not answered:
     /// refused, the slot released, NO decline stored (fail closed, addendum review).
+    /// The secure-address alert, in the phone's language (NativeWords; English when the language has no Localizable.strings).
     func present(_ serial: Int, message: String) {
-        present(serial, title: AddressPrompt.title, message: message, declineButton: "Don't use it", acceptButton: "Use it")
+        present(serial, message: message, text: PromptGate.alertWords())
     }
 
-    func present(_ serial: Int, title: String, message: String, declineButton: String, acceptButton: String) {
+    /// `text` comes whole from the prompt's rule (PromptGate.alertWords or MovedServerRules.alertWords), never as loose
+    /// strings, so no caller can put the declining words on the accepting button (8c review).
+    func present(_ serial: Int, message: String, text: AlertWords) {
         if !isCurrent(serial) { return }
         let delegate: AppDelegate? = UIApplication.shared.delegate as? AppDelegate
         let root: UIViewController? = delegate?.window?.rootViewController
@@ -1246,14 +1247,16 @@ final class AddressPrompt {
             finish(serial, .notAnswered, dismissAlert: false)
             return
         }
-        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        let alert = UIAlertController(title: text.title, message: message, preferredStyle: .alert)
         // Both buttons are `.default`, with no `.cancel` one, on purpose: UIKit maps a `.cancel` action to the Escape key of an
         // iPad keyboard, and a decline is stored only for a real tap on "Don't use it" (addendum review). Unconfirmed on a device.
-        alert.addAction(UIAlertAction(title: declineButton, style: .default, handler: { (_: UIAlertAction) -> Void in
-            AddressPrompt.shared.finish(serial, .declined, dismissAlert: false)
+        // Each action's words AND its outcome come from the same Button (AlertWords.label, PromptGate.outcome(of:)), both pure
+        // and tested; the words are only shown (they are translated, 8c), they decide nothing.
+        alert.addAction(UIAlertAction(title: text.label(.decline), style: .default, handler: { (_: UIAlertAction) -> Void in
+            AddressPrompt.shared.finish(serial, PromptGate.outcome(of: .decline), dismissAlert: false)
         }))
-        alert.addAction(UIAlertAction(title: acceptButton, style: .default, handler: { (_: UIAlertAction) -> Void in
-            AddressPrompt.shared.finish(serial, .accepted, dismissAlert: false)
+        alert.addAction(UIAlertAction(title: text.label(.accept), style: .default, handler: { (_: UIAlertAction) -> Void in
+            AddressPrompt.shared.finish(serial, PromptGate.outcome(of: .accept), dismissAlert: false)
         }))
         markShown(serial, alert: alert)
         host.present(alert, animated: true, completion: nil)
