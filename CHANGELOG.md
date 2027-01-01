@@ -10,11 +10,13 @@ only as git history — 0.1.0 is the first tracked release, not the first releas
 
 ## [Unreleased]
 
+## [0.13.1] - 2027-01-01
+
 ### Changed
 - **Library and build updates; nothing the app does has changed.** The Capacitor framework that connects the web page to the phone, up to 8.7.2 on Android and iOS, with its app, filesystem, push-notification and share plugins at their latest patch releases; and the Gradle wrapper, 8.14.3 to 8.14.9. There is no device test harness, so the parts these updates touch (push notifications above all) are checked by installing the build.
 
 ### Fixed
-- **Every check of a server address now uses the same careful request, on Android and iPhone (#51, #52).** No cookies are sent or stored, no proxy is used, a redirect is not followed, only a small reply is read and the whole check has a time limit. On Android this covers the secure-address checks (adding one, starting up, switching networks, restoring your sign-in); a name with more than one address is still tried address by address. On iPhone it covers saving a typed address and the check at startup. **Changed behaviour on iPhone, matching Android:** an address that only answers by redirecting elsewhere is no longer accepted (type the address it redirects to), and a server too old to identify itself as Nightlight (before early November 2026) can no longer be saved by typing it. Untried on a real phone.
+- **Every check of a server address now uses the same careful request, on Android and iPhone (#51, #52).** No cookies are sent or stored, no proxy is used, a redirect is not followed, only a small reply is read and the whole check has a time limit. On Android this covers the secure-address checks (adding one, starting up, switching networks, restoring your sign-in); a name with more than one address is still tried address by address. On iPhone it covers saving a typed address and the check at startup. **Changed behaviour on iPhone, matching Android:** an address that only answers by redirecting elsewhere is no longer accepted (type the address it redirects to), and a server too old to identify itself as Nightlight (before early November 2026) can no longer be saved by typing it. Tried on an Android phone; not yet on an iPhone.
 
 ## [0.13.0] - 2026-12-31
 
