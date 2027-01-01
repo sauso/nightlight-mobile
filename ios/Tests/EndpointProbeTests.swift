@@ -5,9 +5,8 @@ import Foundation
 //     hostile because a health reply can come from anything), and
 //   - EndpointProbeTest.kt's status, body and size cases, through acceptReply (the decision fetchHealth makes on a finished
 //     request), plus the "answered from the address asked" check that backs up the redirect refusal.
-// NOT tested here, stated: the URLSession glue itself (that a redirect is really refused, that a silent server ends at the
-// timeout, that nothing listening is a failure). Android tests those against a local socket server; on iOS they need the
-// network and a phone, so they are part of the device checklist.
+// The last block (#52) makes real requests to a loopback server: redirects, cookies, size and the headers-only check.
+// NOT tested here, stated: https, and ServerConfigPlugin's use of fetchTypedBody (that file is not compiled into the tests).
 
 func runEndpointProbeTests() {
     let id = "4f1c2b9e-7a3d-4e21-9c5b-6d8e0f1a2b3c"
@@ -416,5 +415,88 @@ func runEndpointProbeTests() {
                                            readHealth: readHealth, reachable: { $0 == hostname }),
               "reachable hostname was refused because its pair had an id")
         checkEqual(readCount, 0, "hostname used a strict health read")
+    }
+
+    // ---- the typed-address rule (#52; Android's isTypedHealth) ----
+
+    test("a typed address must answer ok true and app nightlight, and needs no id") {
+        check(EndpointProbe.isTypedHealth(Data("{\"ok\":true,\"app\":\"nightlight\"}".utf8)), "no id is fine")
+        for body in ["{\"ok\":true}", "{\"ok\":1,\"app\":\"nightlight\"}", "{\"ok\":\"true\",\"app\":\"nightlight\"}",
+                     "{\"ok\":true,\"app\":\"other\"}", "<html>\"ok\"</html>", ""] {
+            check(!EndpointProbe.isTypedHealth(Data(body.utf8)), "accepted: " + body)
+        }
+        let good = Data(validBody.utf8)
+        check(EndpointProbe.acceptTypedReply(status: 200, sameAddress: true, body: good), "a good reply")
+        check(!EndpointProbe.acceptTypedReply(status: 302, sameAddress: true, body: good), "a redirect")
+        check(!EndpointProbe.acceptTypedReply(status: 200, sameAddress: false, body: good), "another address")
+    }
+
+    // ---- real requests to a loopback server (#52) ----
+
+    func withServer(_ handler: @escaping (Int32) -> Void, _ body: (LoopbackServer) -> Void) {
+        guard let server = LoopbackServer(handler) else {
+            check(false, "no loopback server")
+            return
+        }
+        body(server)
+        server.shut()
+    }
+
+    test("no cookie is sent or stored by either check") {
+        let planted = HTTPCookie(properties: [.domain: "127.0.0.1", .path: "/", .name: "planted", .value: "1"])!
+        HTTPCookieStorage.shared.setCookie(planted)
+        withServer({ client in LoopbackServer.reply(client, "200 OK", validBody, headers: "Set-Cookie: taken=1\r\n") }) { server in
+            check(EndpointProbe.fetchTypedBody(server.url, timeout: 5) != nil, "a good server was refused")
+            check(EndpointProbe.isReachable(server.url, timeout: 5), "a good server was not reachable")
+            checkEqual(server.requests.count, 2)
+            for request in server.requests {
+                check(!request.lowercased().contains("cookie:"), "a cookie was sent")
+            }
+            let names = (HTTPCookieStorage.shared.cookies ?? []).map { $0.name }
+            check(!names.contains("taken"), "the reply's cookie was stored")
+        }
+        HTTPCookieStorage.shared.deleteCookie(planted)
+    }
+
+    test("a redirect is followed by neither check") {
+        withServer({ client in LoopbackServer.reply(client, "302 Found", "", headers: "Location: /other\r\n") }) { server in
+            check(EndpointProbe.fetchTypedBody(server.url, timeout: 5) == nil, "typed accepted a redirect")
+            check(!EndpointProbe.isReachable(server.url, timeout: 5), "reachable accepted a redirect")
+            Thread.sleep(forTimeInterval: 0.3)
+            checkEqual(server.requests.count, 2, "one request each: the target was never asked")
+        }
+    }
+
+    test("a typed reply over 4 KB is refused") {
+        let big = validBody + String(repeating: " ", count: EndpointProbe.maxBodyBytes)
+        withServer({ client in LoopbackServer.reply(client, "200 OK", big) }) { server in
+            check(EndpointProbe.fetchTypedBody(server.url, timeout: 5) == nil, "accepted an oversize reply")
+        }
+    }
+
+    test("a typed reply over 4 KB that declares no length is refused while it streams") {
+        // No Content-Length, so the headers cannot refuse it: only the bound on the bytes as they arrive can.
+        let big = validBody + String(repeating: " ", count: EndpointProbe.maxBodyBytes)
+        withServer({ client in LoopbackServer.send(client, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + big) }) { server in
+            check(EndpointProbe.fetchTypedBody(server.url, timeout: 5) == nil, "accepted an oversize reply")
+        }
+    }
+
+    test("reachable decides at the headers and does not wait for a body") {
+        withServer({ client in
+            LoopbackServer.send(client, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{")
+            Thread.sleep(forTimeInterval: 6)
+        }) { server in
+            let start = DispatchTime.now().uptimeNanoseconds
+            check(EndpointProbe.isReachable(server.url, timeout: 5), "a 200 was not reachable")
+            check(elapsedMs(since: start) < 3000, "waited for the body")
+        }
+    }
+
+    test("a URL with a user name is not asked at all") {
+        withServer({ client in LoopbackServer.reply(client, "200 OK", validBody) }) { server in
+            check(EndpointProbe.fetchTypedBody("http://user:pw@127.0.0.1:\(server.port)", timeout: 2) == nil, "accepted")
+            checkEqual(server.requests.count, 0)
+        }
     }
 }
