@@ -10,6 +10,9 @@ only as git history — 0.1.0 is the first tracked release, not the first releas
 
 ## [Unreleased]
 
+### Changed
+- **Library and build updates; nothing the app does has changed.** The Capacitor framework that connects the web page to the phone, up to 8.7.2 on Android and iOS, with its app, filesystem, push-notification and share plugins at their latest patch releases; and the Gradle wrapper, 8.14.3 to 8.14.9. There is no device test harness, so the parts these updates touch (push notifications above all) are checked by installing the build.
+
 ## [0.13.0] - 2026-12-31
 
 ### Added
