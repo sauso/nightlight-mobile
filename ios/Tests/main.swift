@@ -6,7 +6,7 @@ import Foundation
 //          ios/App/App/SessionRules.swift ios/App/App/SessionVault.swift ios/App/App/KeychainLogic.swift
 //          ios/App/App/RoamRules.swift ios/App/App/MovedServerRules.swift ios/App/App/NativeWords.swift ios/Tests/*.swift
 // and runs it (build-ios.yml) from the repo root: NativeEnglishFrozenTests and NativeWordsTests read Info.plist, the .strings
-// files and project.pbxproj by their paths from there. It needs no network, no Simulator, no Keychain and no Capacitor. Exit
+// files and project.pbxproj by their paths from there. It needs no network beyond 127.0.0.1, no Simulator, no Keychain and no Capacitor. Exit
 // status: 0 when every check passed, 1 when any failed or none ran at all (a runner that runs nothing must not look like a pass).
 
 runEndpointRulesTests()

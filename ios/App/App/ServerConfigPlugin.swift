@@ -284,6 +284,8 @@ public class ServerConfigPlugin: CAPPlugin, CAPBridgedPlugin {
     private static let pageProbeTimeout: TimeInterval = 4
     private static let tailscaleProbeTimeout: TimeInterval = 5
     private static let pairCheckTimeout: TimeInterval = 3
+    // One typed-address candidate, as Android's TYPED_TOTAL_DEADLINE_MS: it may be reached over cellular or a VPN.
+    private static let typedProbeTimeout: TimeInterval = 5
     // getSession's read of the Tailscale page's own live id: Android's 3000 ms. It has to fit, with the page reads and the
     // Keychain read, inside the web app's 6 s wait (nativeBridge.js SESSION_ADOPT_DEADLINE_MS). A judgement, not a measurement.
     private static let sessionProbeTimeout: TimeInterval = 3
@@ -510,7 +512,7 @@ public class ServerConfigPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // The URL the web view's main frame is showing RIGHT NOW, or nil (no bridge, no web view, nothing loaded, or the main thread
     // did not answer within pageReadTimeout). WKWebView may only be read on the main thread. Plugin methods (the session calls
-    // included) run on Capacitor's plugin queue and save's reconnect on a URLSession queue, so the read is handed to the main
+    // included) run on Capacitor's plugin queue and save's reconnect on a global queue, so the read is handed to the main
     // thread with `async` and waited for with a time limit. When already on the main thread it is read directly (waiting on the
     // main thread for a block queued on the main thread would never end). Never called from ServerConfigStore.writes (the one
     // read from there is committedPageURL, in addEndpoint's write: see readWebView).
@@ -992,26 +994,16 @@ public class ServerConfigPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let base = candidates[index]
-        guard let url = URL(string: "\(base)/api/health") else {
-            validate(candidates, index: index + 1, call: call)
-            return
-        }
-        var request = URLRequest(url: url, timeoutInterval: 5)
-        request.httpMethod = "GET"
-        URLSession.shared.dataTask(with: request) { [weak self] data, response, _ in
-            let ok = (response as? HTTPURLResponse)?.statusCode == 200
-                && (data.flatMap { String(data: $0, encoding: .utf8) }?.contains("\"ok\"") ?? false)
-            if ok {
-                let body: Data = data ?? Data()
-                // Off the session's queue: the pair check below can wait seconds for a second request.
-                DispatchQueue.global(qos: .userInitiated).async {
-                    ServerConfigPlugin.confirmSaved(base, body: body, call: call)
-                }
+        // #52: not URLSession.shared, which sends and stores cookies, follows redirects and reads a reply of any size.
+        // The request blocks, so it runs off the plugin queue.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            if let body = EndpointProbe.fetchTypedBody(base, timeout: ServerConfigPlugin.typedProbeTimeout) {
+                ServerConfigPlugin.confirmSaved(base, body: body, call: call)
             } else {
                 // Try the next candidate scheme, if any.
                 self?.validate(candidates, index: index + 1, call: call)
             }
-        }.resume()
+        }
     }
 
     // The address answered: save it. A Tailscale address saved for this address belongs to the server it was saved for, so
