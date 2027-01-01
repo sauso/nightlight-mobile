@@ -1,11 +1,16 @@
 package com.sauso.nightlight
 
+import com.sauso.nightlight.LocalHttpServer.Companion.ascii
 import com.sauso.nightlight.LocalHttpServer.Companion.reply
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.CookieHandler
+import java.net.URI
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * EndpointProbe against a real local server: the rules that make "is this Tailscale address the same server" safe are
@@ -80,5 +85,44 @@ class EndpointProbeTest {
     fun `nothing listening is a failure, not an exception`() {
         val port = LocalHttpServer { out, _ -> reply(out, "200 OK", validBody) }.use { it.port }
         assertNull(EndpointProbe.fetchHealth("http://127.0.0.1:$port", 1_000))
+    }
+    // #51: HttpURLConnection consulted the process-wide cookie handler Capacitor installs, sending and storing cookies.
+    @Test
+    fun `no cookie is sent and none is stored`() {
+        LocalHttpServer { out, _ -> reply(out, "200 OK", validBody, "Set-Cookie: taken=1\r\n") }.use { server ->
+            val old = CookieHandler.getDefault()
+            val stored = AtomicInteger()
+            CookieHandler.setDefault(object : CookieHandler() {
+                override fun get(uri: URI, requestHeaders: Map<String, List<String>>): Map<String, List<String>> =
+                    mapOf("Cookie" to listOf("planted=1"))
+                override fun put(uri: URI, responseHeaders: Map<String, List<String>>) { stored.incrementAndGet() }
+            })
+            try {
+                assertNotNull(EndpointProbe.fetchHealth(url(server), 2_000))
+                assertFalse(server.requests.single(), server.requests.single().contains("cookie", ignoreCase = true))
+                assertEquals(0, stored.get())
+            } finally {
+                CookieHandler.setDefault(old)
+            }
+        }
+    }
+
+    // #51: a per-read timeout restarts with every byte, so a server that dribbles held the check without limit.
+    @Test
+    fun `a reply that dribbles ends at the total time`() {
+        LocalHttpServer { out, _ ->
+            out.write(ascii("HTTP/1.1 200 OK\r\nContent-Length: 40\r\n\r\n"))
+            out.flush()
+            repeat(40) {
+                Thread.sleep(150)
+                out.write(' '.code)
+                out.flush()
+            }
+        }.use { server ->
+            val start = System.nanoTime()
+            assertNull(EndpointProbe.fetchHealth(url(server), 900))
+            val ms = (System.nanoTime() - start) / 1_000_000L
+            assertTrue("took $ms ms", ms < 3_000)
+        }
     }
 }

@@ -44,7 +44,7 @@ jobs:
       # ALONE with swiftc together with ios/Tests and run as a plain program: the project has no Xcode test target. Those
       # eleven files import Foundation only, so this needs no npm, no Capacitor and no Simulator, and it runs first so a
       # broken rule fails in seconds. The program prints each test, then each failed check with its file and line, and
-      # exits non-zero on any failure. It uses no network and no Keychain (the probes and the Keychain calls are fakes).
+      # exits non-zero on any failure. It uses no network beyond 127.0.0.1 and no Keychain (the Keychain calls are fakes).
       # KeychainSessionStore.swift is deliberately NOT here: it imports Security and makes the real Keychain calls, so only
       # the Simulator build below compiles it, and only an iPhone runs it. NetworkRoamWatcher.swift is not here either, for
       # the same reason: it imports Network, UIKit and Capacitor (the path monitor, the web view and the rebuild).

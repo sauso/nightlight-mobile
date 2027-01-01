@@ -184,15 +184,8 @@ enum EndpointProbe {
         return scheme == "https" ? 443 : 80
     }
 
-    /// `GET <url>/api/health` and the server's id and name, or nil. Blocks the calling thread for at most `timeout` seconds:
-    /// the request's own timeouts AND a semaphore wait both end it, and a request still running then is cancelled and
-    /// abandoned. Never call it on the main thread except from the launch choice, which has always waited there.
-    static func fetchHealth(_ url: String, timeout: TimeInterval) -> ServerHealth? {
-        guard let asked = URL(string: url + "/api/health") else { return nil }
-        var request = URLRequest(url: asked, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
-        request.httpMethod = "GET"
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.httpShouldHandleCookies = false
+    /// The one request setup every check uses (#52): no cookies stored or sent, no proxy, no cache.
+    private static func lockedDownConfiguration(_ timeout: TimeInterval) -> URLSessionConfiguration {
         let config = URLSessionConfiguration.ephemeral
         // An empty proxy dictionary: no proxy, as Android's Proxy.NO_PROXY (nil would mean "the system's settings").
         config.connectionProxyDictionary = [:]
@@ -203,40 +196,62 @@ enum EndpointProbe {
         config.httpCookieStorage = nil
         config.urlCache = nil
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        let reader = HealthReader(asked: asked)
-        let session = URLSession(configuration: config, delegate: reader, delegateQueue: nil)
+        return config
+    }
+
+    /// Runs `GET <url>/api/health` to its end and returns what saw it, or nil (a URL that cannot be asked, or no end within
+    /// `timeout`). A URL with a user name or password is refused, as Android's HealthProbe refuses it. Blocks the caller.
+    private static func run(_ url: String, timeout: TimeInterval, headersOnly: Bool) -> HealthReader? {
+        guard let asked = URL(string: url + "/api/health"), asked.user == nil, asked.password == nil else { return nil }
+        var request = URLRequest(url: asked, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpShouldHandleCookies = false
+        let reader = HealthReader(asked: asked, headersOnly: headersOnly)
+        let session = URLSession(configuration: lockedDownConfiguration(timeout), delegate: reader, delegateQueue: nil)
         let task = session.dataTask(with: request)
         task.resume()
         let finished = reader.finished.wait(timeout: .now() + timeout)
         // Always invalidated: a session keeps its delegate alive until then. A request still running is cancelled with it.
         session.invalidateAndCancel()
         if finished == .timedOut { return nil }
-        return reader.result()
+        return reader
     }
 
-    /// The launch check for the SAVED address, as Android's ServerConfigPlugin.isReachable: `GET <url>/api/health` answers 200.
-    /// Like Android it follows redirects and reads no body (the web view is about to open this address anyway); the identity
-    /// check is only for the Tailscale address. Ephemeral, so it stores no cookie. Blocks for at most `timeout` seconds.
+    /// Android's DiscoveryRules.isTypedHealth: a typed address has no announced id to compare, but must still answer as
+    /// Nightlight (`ok` the boolean true and `app` "nightlight"). A server too old to send `app` is refused, as on Android.
+    static func isTypedHealth(_ body: Data) -> Bool {
+        guard let object = try? JSONSerialization.jsonObject(with: body, options: []),
+              let obj = object as? [String: Any],
+              let ok = obj["ok"] as? NSNumber, isJSONBoolean(ok), ok.boolValue,
+              let app = obj["app"] as? String else { return false }
+        return app == "nightlight"
+    }
+
+    /// The pure decision on a typed address's finished request.
+    static func acceptTypedReply(status: Int, sameAddress: Bool, body: Data) -> Bool {
+        return status == 200 && sameAddress && body.count <= maxBodyBytes && isTypedHealth(body)
+    }
+
+    /// The typed-address check behind `save`: the reply's body when the address itself answered as Nightlight, else nil.
+    static func fetchTypedBody(_ url: String, timeout: TimeInterval) -> Data? {
+        guard let reply = run(url, timeout: timeout, headersOnly: false)?.reply() else { return nil }
+        if !acceptTypedReply(status: reply.status, sameAddress: reply.sameAddress, body: reply.body) { return nil }
+        return reply.body
+    }
+
+    /// `GET <url>/api/health` and the server's id and name, or nil. Blocks the calling thread for at most `timeout` seconds:
+    /// the request's own timeouts AND a semaphore wait both end it, and a request still running then is cancelled and
+    /// abandoned. Never call it on the main thread except from the launch choice, which has always waited there.
+    static func fetchHealth(_ url: String, timeout: TimeInterval) -> ServerHealth? {
+        return run(url, timeout: timeout, headersOnly: false)?.result()
+    }
+
+    /// The launch check for the SAVED address, as Android's ServerConfigPlugin.isReachable: that address itself answers 200.
+    /// No redirect is followed (#52; Android refuses them too) and no body is read: it decides at the response headers. The
+    /// identity check is only for the Tailscale address and an address with a saved id. Blocks for at most `timeout` seconds.
     static func isReachable(_ url: String, timeout: TimeInterval) -> Bool {
-        guard let asked = URL(string: url + "/api/health") else { return false }
-        var request = URLRequest(url: asked, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
-        request.httpMethod = "GET"
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = timeout
-        config.timeoutIntervalForResource = timeout
-        let session = URLSession(configuration: config)
-        let answer = ReachableAnswer()
-        let done = DispatchSemaphore(value: 0)
-        let task = session.dataTask(with: request) { _, response, error in
-            let ok = error == nil && (response as? HTTPURLResponse)?.statusCode == 200
-            answer.set(ok)
-            done.signal()
-        }
-        task.resume()
-        let finished = done.wait(timeout: .now() + timeout)
-        session.invalidateAndCancel()
-        if finished == .timedOut { return false }
-        return answer.get()
+        return run(url, timeout: timeout, headersOnly: true)?.reached() ?? false
     }
 
     /// Whether `url` answers, as the launch choice counts it: the Tailscale address only if the server answering there still
@@ -275,26 +290,8 @@ enum EndpointProbe {
     }
 }
 
-/// The answer of one isReachable request, written on the session's queue and read on the caller's, so it is locked.
-final class ReachableAnswer {
-    private let lock = NSLock()
-    private var ok = false
-
-    func set(_ value: Bool) {
-        lock.lock()
-        ok = value
-        lock.unlock()
-    }
-
-    func get() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return ok
-    }
-}
-
-/// The delegate of one fetchHealth request: refuses every redirect, stops reading past maxBodyBytes, and records how the
-/// request ended. Its callbacks run on the session's own serial queue and `result()` on the caller's thread, so everything it
+/// The delegate of one health request: refuses every redirect, stops reading past maxBodyBytes (or at the headers, for
+/// `headersOnly`), and records how the request ended. Its callbacks run on the session's own serial queue and `result()` on the caller's thread, so everything it
 /// keeps is behind one lock.
 final class HealthReader: NSObject, URLSessionDataDelegate {
     let finished = DispatchSemaphore(value: 0)
@@ -306,9 +303,11 @@ final class HealthReader: NSObject, URLSessionDataDelegate {
     private var sameAddress = false
     private var failed = false
     private var done = false
+    private let headersOnly: Bool
 
-    init(asked: URL) {
+    init(asked: URL, headersOnly: Bool) {
         self.asked = asked
+        self.headersOnly = headersOnly
         super.init()
     }
 
@@ -322,6 +321,11 @@ final class HealthReader: NSObject, URLSessionDataDelegate {
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         let declared: Int64 = response.expectedContentLength
+        if headersOnly {
+            finish(status: code, url: response.url, failed: false)
+            completionHandler(.cancel)
+            return
+        }
         if code != 200 || declared > Int64(EndpointProbe.maxBodyBytes) {
             completionHandler(.cancel)
         } else {
@@ -348,19 +352,38 @@ final class HealthReader: NSObject, URLSessionDataDelegate {
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         let http = task.response as? HTTPURLResponse
-        lock.lock()
-        status = http?.statusCode ?? 0
-        sameAddress = EndpointProbe.sameEndpoint(http?.url, asked)
-        failed = error != nil
-        done = true
-        lock.unlock()
-        finished.signal()
+        finish(status: http?.statusCode ?? 0, url: http?.url, failed: error != nil)
     }
 
-    func result() -> ServerHealth? {
+    // The first ending wins: a headers-only request is cancelled after its answer, which then "fails".
+    private func finish(status code: Int, url: URL?, failed didFail: Bool) {
+        lock.lock()
+        let first = !done
+        if first {
+            status = code
+            sameAddress = EndpointProbe.sameEndpoint(url, asked)
+            failed = didFail
+            done = true
+        }
+        lock.unlock()
+        if first { finished.signal() }
+    }
+
+    /// A finished, unfailed request's status, whether the asked address answered, and the body; else nil.
+    func reply() -> (status: Int, sameAddress: Bool, body: Data)? {
         lock.lock()
         defer { lock.unlock() }
         if !done || failed || tooBig { return nil }
-        return EndpointProbe.acceptReply(status: status, sameAddress: sameAddress, body: body)
+        return (status: status, sameAddress: sameAddress, body: body)
+    }
+
+    func reached() -> Bool {
+        guard let answer = reply() else { return false }
+        return answer.status == 200 && answer.sameAddress
+    }
+
+    func result() -> ServerHealth? {
+        guard let answer = reply() else { return nil }
+        return EndpointProbe.acceptReply(status: answer.status, sameAddress: answer.sameAddress, body: answer.body)
     }
 }

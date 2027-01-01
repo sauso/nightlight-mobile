@@ -56,6 +56,10 @@ class HealthProbe(
     // A seam for the test that checks the connect timeout actually passed (code review of #20: `connect(…, 0)`, which
     // means "wait for ever", survived every other test). Production always uses a socket with Proxy.NO_PROXY.
     private val newSocket: () -> Socket = { Socket(Proxy.NO_PROXY) },
+    // Seams for tests of a name with several addresses and of TLS (#51): production asks the system resolver and
+    // trusts what the system trusts.
+    private val resolve: (String) -> Array<InetAddress> = { InetAddress.getAllByName(it) },
+    private val tlsFactory: () -> SSLSocketFactory = { SSLSocketFactory.getDefault() as SSLSocketFactory },
 ) {
     companion object {
         // Design 7.5: "a ~2 s total deadline". The spike (design 15.1) measured the phone finding a server on the
@@ -143,6 +147,17 @@ class HealthProbe(
         return checkInternal(target.first, target.second, null).health
     }
 
+    /**
+     * Who answers at a checked http or https address, by name or IP: its id and name, or null (#51, used by
+     * EndpointProbe). Only a UUID-shaped id is usable, as in discovery.
+     */
+    fun fetchNamed(url: String): DiscoveryRules.Health? {
+        val target = parseTarget(url) ?: return null
+        val reply = requestHost(target, readBody = true)
+        if (reply.outcome != Outcome.VERIFIED) return null
+        return DiscoveryRules.parseHealth(reply.body)?.takeIf { DiscoveryRules.isPlausibleId(it.id) }
+    }
+
     /** Probe and say why it ended. Never throws. */
     fun check(host: String, port: Int, expectedId: String): Result = checkInternal(host, port, expectedId)
 
@@ -163,6 +178,8 @@ class HealthProbe(
     private data class Target(val host: String, val port: Int, val secure: Boolean, val path: String,
         val address: InetSocketAddress? = null)
     private data class RawReply(val outcome: Outcome, val body: String? = null)
+    // tryNext: the failure was in reaching this address (connect or TLS handshake), so another address may work.
+    private data class Attempt(val reply: RawReply, val tryNext: Boolean = false)
 
     private fun parseTarget(url: String): Target? = try {
         val uri = URI("$url/api/health")
@@ -198,19 +215,36 @@ class HealthProbe(
 
     private fun requestHost(target: Target, readBody: Boolean): RawReply {
         val deadline = System.nanoTime() + totalDeadlineMs * 1_000_000L
-        val address = if (target.address != null) target.address else {
-            val future = resolver.submit<InetAddress> { InetAddress.getByName(target.host) }
+        val addresses: List<InetSocketAddress> = if (target.address != null) listOf(target.address) else {
+            val future = resolver.submit<Array<InetAddress>> { resolve(target.host) }
             try {
                 val left = remainingMs(deadline)
                 if (left <= 0) return RawReply(Outcome.TIMED_OUT)
-                InetSocketAddress(future.get(left, TimeUnit.MILLISECONDS), target.port)
+                future.get(left, TimeUnit.MILLISECONDS).map { InetSocketAddress(it, target.port) }
             } catch (e: TimeoutException) {
                 return RawReply(Outcome.TIMED_OUT)
             } catch (e: Exception) {
                 return RawReply(Outcome.CONNECT_FAILED)
             } finally { future.cancel(true) }
         }
-        val socket = try { newSocket() } catch (e: Exception) { return RawReply(Outcome.CONNECT_FAILED) }
+        // #51: a secure or Tailscale name can have an IPv6 and an IPv4 address, and the phone may reach only one.
+        // HttpURLConnection, which this replaced for named hosts, tried each. All attempts share the one deadline.
+        var last = RawReply(Outcome.CONNECT_FAILED)
+        for ((index, address) in addresses.withIndex()) {
+            val left = remainingMs(deadline)
+            if (left <= 0) return RawReply(Outcome.TIMED_OUT)
+            // Only the CONNECT is limited to a share, so a silent first address cannot use up the others' time.
+            val connectShare = (left / (addresses.size - index)).coerceAtLeast(1)
+            val attempt = attempt(target, address, connectShare, deadline, readBody)
+            if (!attempt.tryNext) return attempt.reply
+            last = attempt.reply
+        }
+        return last
+    }
+
+    private fun attempt(target: Target, address: InetSocketAddress, connectShare: Long, deadline: Long,
+        readBody: Boolean): Attempt {
+        val socket = try { newSocket() } catch (e: Exception) { return Attempt(RawReply(Outcome.CONNECT_FAILED)) }
         var ioSocket: Socket = socket
         val timedOut = AtomicBoolean(false)
         val closer = deadlineCloser.schedule({
@@ -219,28 +253,32 @@ class HealthProbe(
             try { socket.close() } catch (e: Exception) { /* The probe decides the result. */ }
         }, (deadline - System.nanoTime()).coerceAtLeast(0), TimeUnit.NANOSECONDS)
         try {
-            val connectMs = minOf(connectTimeoutMs, remainingMs(deadline))
-            if (connectMs <= 0) return RawReply(Outcome.TIMED_OUT)
+            val connectMs = minOf(connectTimeoutMs, connectShare, remainingMs(deadline))
+            if (connectMs <= 0) return Attempt(RawReply(Outcome.TIMED_OUT))
             try {
                 socket.connect(address, connectMs.toInt())
             } catch (e: SocketTimeoutException) {
-                return RawReply(Outcome.TIMED_OUT)
+                return Attempt(RawReply(Outcome.TIMED_OUT), tryNext = true)
             } catch (e: IOException) {
-                return RawReply(if (timedOut.get()) Outcome.TIMED_OUT else Outcome.CONNECT_FAILED)
+                return Attempt(RawReply(if (timedOut.get()) Outcome.TIMED_OUT else Outcome.CONNECT_FAILED), tryNext = true)
             }
-            if (timedOut.get()) return RawReply(Outcome.TIMED_OUT)
-            if (target.secure) {
+            if (timedOut.get()) return Attempt(RawReply(Outcome.TIMED_OUT))
+            if (target.secure) try {
                 // Issue #22: TLS needs hostname verification even though the transport bypasses URLConnection.
                 socket.soTimeout = remainingMs(deadline).coerceAtLeast(1).toInt()
-                val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(socket, target.host, target.port, true) as SSLSocket
+                val ssl = tlsFactory().createSocket(socket, target.host, target.port, true) as SSLSocket
                 val parameters = ssl.sslParameters
                 parameters.endpointIdentificationAlgorithm = "HTTPS"
                 ssl.sslParameters = parameters
                 ioSocket = ssl
                 ssl.soTimeout = remainingMs(deadline).coerceAtLeast(1).toInt()
                 ssl.startHandshake()
+            } catch (e: IOException) {
+                // Nothing has been sent yet. A stall that used up the deadline is a timeout; no time is left to retry.
+                val outcome = if (timedOut.get() || e is SocketTimeoutException) Outcome.TIMED_OUT else Outcome.BAD_RESPONSE
+                return Attempt(RawReply(outcome), tryNext = true)
             }
-            if (timedOut.get()) return RawReply(Outcome.TIMED_OUT)
+            if (timedOut.get()) return Attempt(RawReply(Outcome.TIMED_OUT))
             val hostHeader = hostHeader(target.host, target.port)
             // Issue #22: fixed headers never consult a CookieHandler or ProxySelector, including for typed URLs.
             val request = "GET ${target.path} HTTP/1.0\r\n" +
@@ -252,11 +290,11 @@ class HealthProbe(
             val out = ioSocket.getOutputStream()
             out.write(request.toByteArray(StandardCharsets.US_ASCII))
             out.flush()
-            return readReply(ioSocket, deadline, readBody)
+            return Attempt(readReply(ioSocket, deadline, readBody))
         } catch (e: SocketTimeoutException) {
-            return RawReply(Outcome.TIMED_OUT)
+            return Attempt(RawReply(Outcome.TIMED_OUT))
         } catch (e: Exception) {
-            return RawReply(if (timedOut.get()) Outcome.TIMED_OUT else Outcome.BAD_RESPONSE)
+            return Attempt(RawReply(if (timedOut.get()) Outcome.TIMED_OUT else Outcome.BAD_RESPONSE))
         } finally {
             closer.cancel(false)
             try { ioSocket.close() } catch (e: Exception) { /* Result already decided. */ }
