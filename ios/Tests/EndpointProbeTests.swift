@@ -474,6 +474,14 @@ func runEndpointProbeTests() {
         }
     }
 
+    test("a typed reply over 4 KB that declares no length is refused while it streams") {
+        // No Content-Length, so the headers cannot refuse it: only the bound on the bytes as they arrive can.
+        let big = validBody + String(repeating: " ", count: EndpointProbe.maxBodyBytes)
+        withServer({ client in LoopbackServer.send(client, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + big) }) { server in
+            check(EndpointProbe.fetchTypedBody(server.url, timeout: 5) == nil, "accepted an oversize reply")
+        }
+    }
+
     test("reachable decides at the headers and does not wait for a body") {
         withServer({ client in
             LoopbackServer.send(client, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{")
